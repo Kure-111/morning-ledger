@@ -1,80 +1,112 @@
 import {github,discover} from "./api.mjs?v=4";
 import {seal,unlock} from "./vault.mjs?v=2";
 import {stale,update} from "./journal.mjs";
-import {home,assets,n,etfBar} from "./view.mjs?v=5";
-import {bindCharts,showJob,clearCharts} from "./market.mjs?v=5";
+import {home,assets,n,etfBar,graphs} from "./view.mjs?v=6";
+import {bindCharts,showJob,clearCharts} from "./market.mjs?v=6";
 
 const $ = s=>document.querySelector(s);
 const key="morning-journal.connection";
 const login=$("#login"), dialog=$("dialog"), editor=$("#editor");
-let state, api, tab="setup", pending, busy=false, connection, timer, requestTime=0;
+let state,api,tab="setup",pending,busy=false,connection,timer,requestTime=0;
+let rendered,toastTimer,jobSequence=0;
+const overview=()=>tab==="home"||tab==="market";
+const offsets={home:0,assets:0};
 
 async function checkJob() {
   clearTimeout(timer);
-  if(!state || tab!=="home" || document.hidden) return;
-  const source=api;
-  const job=await source.latestRun().catch(()=>null);
-  if(source!==api || tab!=="home") return;
+  const id=++jobSequence;
+  if(!state || !overview() || document.hidden) return;
+  const job=await api.latestRun().catch(()=>null);
+  if(id!==jobSequence || !overview()) return;
   const queued=Date.now()-requestTime<60000 && (!job || Date.parse(job.created_at)<requestTime-5000);
   showJob(queued?{status:"queued"}:job,state.report);
   timer=setTimeout(checkJob,queued || (job && job.status!=="completed")?15000:60000);
 }
 document.addEventListener("visibilitychange",checkJob);
 
-function message(text,ok=false) {
-  $("#status").textContent=text;
-  $("#status").className=ok?"ok":"";
+function message(text,ok=false,loading=false) {
+  clearTimeout(toastTimer);
+  const status=$("#status");
+  status.hidden=!text;
+  status.className=loading?"loading":ok?"ok":"error";
+  $("#status span").textContent=text;
+  $("#status button").hidden=loading;
+  if(text && ok && !loading) toastTimer=setTimeout(()=>message(""),4800);
 }
-function render() {
-  clearCharts();
+$("#status button").onclick=()=>message("");
+
+function render(y=0) {
   document.body.classList.toggle("connected",Boolean(state));
   $("nav").hidden=$("#refresh").hidden=!state;
   $("#settings").hidden=tab!=="setup";
   $("#remember").hidden=tab!=="setup" || !state || !window.PublicKeyCredential || !!JSON.parse(localStorage.getItem(key)||"null")?.id;
-  document.querySelectorAll("[data-tab]").forEach(el=>el.classList.toggle("active",el.dataset.tab===tab));
-  $("#view").innerHTML=tab==="setup"?"":`${stale(state)?'<p class="alert">記録更新済み。判定・余力・候補は前回分です。再計算後に再読込してください。</p>':""}
-    ${etfBar(state)}
-    ${tab==="home"?home(state):assets(state)}
-    <section class="recalc"><button class="primary" id="run">今すぐ再計算</button>
-    <label><input type="checkbox" id="notify"> Discordにも送る</label></section>`;
-  if(tab==="home") bindCharts(state.report);
+  document.querySelectorAll("[data-tab]").forEach(el=>{
+    el.classList.toggle("active",el.dataset.tab===tab);
+    el.setAttribute("aria-current",el.dataset.tab===tab?"page":"false");
+  });
+  const view=$("#view");
+  view.hidden=tab==="setup";
+  if(!state) return;
+  if(rendered!==state) {
+    clearCharts();
+    rendered=state;
+    offsets.home=offsets.assets=0;
+    view.innerHTML=`${etfBar(state)}
+      ${stale(state)?'<p class="alert">再計算待ち。判定と余力は更新前の値です。<a href="#recalc">再計算へ</a></p>':""}
+      <div id="daily"></div><div id="portfolio"></div>
+      <section class="recalc" id="recalc"><button class="primary" id="run">今すぐ再計算</button>
+      <label><input type="checkbox" id="notify"> Discordにも送る</label></section>`;
+  }
+  $("#daily").hidden=!overview();
+  $("#portfolio").hidden=tab!=="assets";
+  if(overview() && !$("#daily").childElementCount) {
+    $("#daily").innerHTML=home(state);
+    $(".held.change")?.setAttribute("id","changes");
+    bindCharts(state.report);
+  }
+  if(tab==="assets"&&!$("#portfolio").childElementCount) $("#portfolio").innerHTML=assets(state);
   checkJob();
-  window.scrollTo(0,0);
+  if(tab==="market") $("#market").scrollIntoView();
+  else window.scrollTo(0,y);
 }
-async function task(fn) {
-  if (busy) return;
+
+async function task(fn,label="読み込み中…") {
+  if(busy) return;
   busy=true;
-  document.querySelectorAll("button").forEach(b=>b.disabled=true);
-  message("通信中…",true);
+  document.body.setAttribute("aria-busy","true");
+  $("main").inert=$("nav").inert=$("#refresh").disabled=true;
+  $(".skeleton").hidden=!!state;
+  message(label,true,true);
   try { await fn(); }
   catch(err) {
     message(err.name==="NotAllowedError"?"端末認証を完了できませんでした。トークンでの利用は続けられます。":err instanceof TypeError?"通信できません。再読込して保存状況を確認してください。":err.message);
-    window.scrollTo(0,0);
   } finally {
     busy=false;
-    document.querySelectorAll("button").forEach(b=>b.disabled=false);
+    document.body.removeAttribute("aria-busy");
+    $("main").inert=$("nav").inert=$("#refresh").disabled=false;
+    $(".skeleton").hidden=true;
   }
 }
 async function connect(config,replace=false) {
-    const next=github(config);
-    const result=await next.read();
-    if(replace) localStorage.removeItem(key);
-    connection=config;
-    api=next;
-    state=result;
-    login.reset();
-    login.hidden=true;
-    $("#replace").hidden=false;
-    $("#unlock").hidden=true;
-    $("#logout").hidden=false;
-    if(tab==="setup") tab="home";
-    message(replace?"接続しました。次回も使うには「設定」でパスキーを登録できます。":"",true);
-    render();
+  const next=github(config);
+  const result=await next.read();
+  if(replace) localStorage.removeItem(key);
+  connection=config;
+  api=next;
+  state=result;
+  login.reset();
+  login.hidden=true;
+  $("#replace").hidden=false;
+  $("#unlock").hidden=true;
+  $("#logout").hidden=false;
+  tab="home";
+  render();
+  message(replace?"接続しました。設定からパスキーを登録できます。":"",true);
 }
 login.onsubmit=e=>{
   e.preventDefault();
   const token=login.elements.token.value.trim();
-  task(async()=>connect(await discover(token),true));
+  task(async()=>connect(await discover(token),true),"ノートに接続中…");
 };
 $("#replace").onclick=()=>{
   $("#unlock").hidden=true;
@@ -87,7 +119,7 @@ $("#saveKey").onclick=()=>task(async()=>{
   localStorage.setItem(key,await seal(connection));
   render();
   message("保存しました。次回から端末認証で開けます。",true);
-});
+},"パスキーを設定中…");
 $("#unlock").onsubmit=e=>{
   e.preventDefault();
   const password=e.target.elements.phrase.value;
@@ -101,60 +133,102 @@ $("#logout").onclick=()=>{
 };
 $("#refresh").onclick=()=>task(async()=>{
   state=await api.read();
-  message("");
   render();
-});
-$("#cancel").onclick=()=>dialog.close();
+  message("最新の記録を読み込みました。",true);
+},"最新の記録を取得中…");
+
 document.addEventListener("click",e=>{
   const btn=e.target.closest("button");
   if(!btn || busy) return;
-  const {tab:dest,op,i}=btn.dataset;
+  const {tab:dest,op,i,span}=btn.dataset;
   if(dest) {
+    if(tab==="home"||tab==="assets") offsets[tab]=window.scrollY;
+    const y=dest===tab||dest==="home"?0:offsets[dest]||0;
     tab=dest;
     message("");
-    render();
+    render(y);
+    return;
+  }
+  if(btn.classList.contains("tier")) {
+    const on=btn.getAttribute("aria-pressed")!=="true";
+    btn.closest(".ladder").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b===btn&&on)));
+  }
+  if(span!=null) {
+    document.querySelectorAll("[data-span]").forEach(b=>b.setAttribute("aria-pressed",String(b===btn)));
+    const h=state.history;
+    const cutoff=Date.parse(h.at(-1)?.date)-(Number(span)-1)*86400000;
+    $("#graphs").innerHTML=graphs(Number(span)?h.filter(p=>Date.parse(p.date)>=cutoff):h);
   }
   if(btn.id==="run") {
     const notify=$("#notify").checked;
     task(async()=>{
       await api.run(notify);
       requestTime=Date.now();
-      checkJob();
-      message("再計算を依頼しました。完了後に再読込してください。",true);
-      window.scrollTo(0,0);
-    });
+      tab="home";
+      render();
+      message("再計算を依頼しました。完了後に「更新」を押してください。",true);
+    },"再計算を依頼中…");
   }
   if(!op) return;
   pending={op,i:Number(i)};
   const p=op==="buy"?state.report.step3[i]:["sell","partial"].includes(op)?state.account.positions[i]:null;
   editor.reset();
-  $("dialog h2").textContent=btn.textContent;
-  $("dialog p").textContent=p?p.ticker+" "+p.name+(op==="buy"?" ・ SL "+n(p.sl_price_tick):" ・ 保有 "+p.shares+"株（残高は別途更新）"):"現在 ¥"+n(state.account.equity);
+  $("#editTitle").textContent=btn.textContent;
+  $("#editor p").textContent=p?p.ticker+" "+p.name+(op==="buy"?" ・ SL "+n(p.sl_price_tick):" ・ 保有 "+n(p.shares)+"株（残高は別途更新）"):"現在 ¥"+n(state.account.equity);
   $("#priceLabel span").textContent=p?"実際の約定価格（円）":op==="balance"?"更新後の総資産（円）":btn.textContent+"額（円）";
   $("#qtyLabel").hidden=!["buy","partial"].includes(op);
   editor.elements.qty.required=!$("#qtyLabel").hidden;
   editor.elements.qty.step=op==="buy"?100:1;
   editor.elements.qty.min=editor.elements.qty.step;
+  setReview(false);
   dialog.showModal();
   editor.elements.price.focus();
 });
+
+function setReview(review) {
+  $("#problem").textContent="";
+  $("#entryFields").hidden=review;
+  $("#review").hidden=!review;
+  $("#cancel").textContent=review?"修正":"キャンセル";
+  $("#editor .primary").textContent=review?"この内容で保存":"内容を確認";
+  if(!review) pending.draft=null;
+}
+$("#cancel").onclick=()=>{
+  if(!pending.draft) return dialog.close();
+  setReview(false);
+  editor.elements.price.focus();
+};
 editor.onsubmit=e=>{
   e.preventDefault();
+  if(busy) return;
   const {op,i}=pending;
-  const price=editor.elements.price.valueAsNumber, qty=editor.elements.qty.valueAsNumber;
-  const draft=structuredClone(state);
-  let changed;
-  try { changed=update(draft,op,i,price,qty); }
-  catch(err) { alert(err.message);return; }
-  if(!confirm($("dialog h2").textContent+" ｜ "+$("dialog p").textContent+"\n¥"+n(price)+(qty?" × "+qty+"株":"")+"\nこの内容で記録しますか？")) return;
+  if(!pending.draft) {
+    const price=editor.elements.price.valueAsNumber, qty=editor.elements.qty.valueAsNumber;
+    const draft=structuredClone(state);
+    try { pending.changed=update(draft,op,i,price,qty); }
+    catch(err) { $("#problem").textContent=err.message;return; }
+    pending.draft=draft;
+    const shares=op==="sell"?state.account.positions[i].shares:qty;
+    let summary=Number.isFinite(shares)?`¥${n(price)} × ${n(shares)}株`:`¥${n(price)}`;
+    if(op==="sell"||op==="partial") summary+=`\n実現損益　${n(draft.trades.at(-1).realized_pnl)}円\n残り　${op==="sell"?0:n(draft.account.positions[i].shares)}株`;
+    else if(op==="buy") summary+=`\n登録額　¥${n(price*qty)}`;
+    else summary+=`\n保存後の総資産　¥${n(draft.account.equity)}`;
+    $("#review").textContent=summary;
+    setReview(true);
+    document.activeElement.blur();
+    return;
+  }
+  const {draft,changed}=pending;
   dialog.close();
+  pending=null;
   task(async()=>{
     await api.save(draft,changed);
     state=draft;
-    message("保存しました。",true);
     render();
-  });
+    message("保存しました。",true);
+  },"記録を保存中…");
 };
+dialog.addEventListener("close",()=>editor.reset());
 window.addEventListener("storage",e=>{if(e.key===key || !e.key) location.reload()});
 if(localStorage.getItem(key)) {
   let device=false;

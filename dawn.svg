@@ -1,17 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="320" preserveAspectRatio="none" viewBox="0 0 640 320">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 260" preserveAspectRatio="xMaxYMid slice">
 <defs>
-<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#ffebc6"/><stop offset=".68" stop-color="#fbb386"/><stop offset="1" stop-color="#ea815b"/></linearGradient>
-<linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ff572c"/><stop offset="1" stop-color="#ff9351"/></linearGradient>
-<pattern id="waves" width="152" height="13" patternUnits="userSpaceOnUse"><path d="M3 3h39m10 6h67m13-6h17" stroke="#ffdbab" stroke-opacity=".68" stroke-width="2"/></pattern>
+<linearGradient id="bg" x2="1" y2="0.55"><stop stop-color="#0c242b"/><stop offset=".6" stop-color="#103d40"/><stop offset="1" stop-color="#247968"/></linearGradient>
+<linearGradient id="sun" x2="0" y2="1"><stop stop-color="#f5ffb4"/><stop offset="1" stop-color="#a6f8c7"/></linearGradient>
+<linearGradient id="fog"><stop stop-color="#0d292f"/><stop offset=".3" stop-color="#0d292f" stop-opacity=".97"/><stop offset=".73" stop-color="#0d292f" stop-opacity="0"/></linearGradient>
+<pattern id="lines" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M0 0V30M0 0H30" stroke="#d5f9de" opacity=".16"/></pattern>
+<path id="wave" d="M195 190Q298 112 410 168T666 96"/>
 </defs>
-<path fill="url(#sky)" d="M0 0H640V320H0z"/>
-<circle cx="470" cy="136" r="97" fill="url(#sun)"/>
-<path d="M270 90h140l-25-4-36-1-15-3-37 3zm210 41h160v-12l-32 4-52 1-20 4zM0 162h192l-41-6-91-3-60 1z" fill="#ffe6bf"/>
-<path fill="#e28c65" d="M0 205l165-20 80 9 63-7 59 9 28-5 56 9 38-7 57-5 35-9 59-3v62H0z"/>
-<path fill="#b46047" d="M0 185l87 3 82 9 55 10 64-6 55-13 45 3 52 22 88-11 72-24 40-10v68H0z"/>
-<path fill="#f3a470" d="M0 219h640v101H0z"/><path fill="url(#waves)" d="M0 220h640v101H0z"/>
-<path fill="#ffe4a9" d="M414 220h107l-36 4 16 4h-75l32-4zm36 14h52l-19 4h-48zm10 10h28l-8 3h-34z"/>
-<path fill="#69392e" d="M0 188l60 17 38-3 86 15 69-6 45 16 73 11H0zm640-9-38 17-23 3-33 14-44 6h138z"/>
-<path fill="#322622" d="M0 214l58 7 41 12 27 4 29 11 160 21 29 11 46 8 60-4 70-21 16-10 19-5 12-9 25-5 26-11 22-3v100H0z"/>
-<path d="M307 51q10-2 17 6 2-8 14-12m-55 28q8-2 13 4 2-6 10-9m44-36q5 0 10 5 2-5 8-7" fill="none" stroke="#472f25" stroke-width="2.7" stroke-linecap="round"/>
-</svg>
+<path fill="url(#bg)" d="M0 0h640v260H0z"/><path fill="url(#lines)" d="M250 0h390v260H250z"/>
+<g fill="none" stroke="#adfce1" opacity=".27">
+<circle cx="514" cy="127" r="81"/><circle cx="514" cy="127" r="104"/><circle cx="514" cy="127" r="129"/></g>
+<circle fill="url(#sun)" cx="514" cy="127" r="59"/>
+<path d="M202 196L343 94 416 140 451 131 474 145 516 127 536 132 578 104 651 132V265H200" fill="#419482"/>
+<path d="M170 230L365 148 411 163 454 143 506 166 541 144 581 150 640 122V260H160" fill="#246555"/>
+<path d="M161 260L365 187 403 198 462 161 548 182 653 149V265" fill="#123f40"/>
+<path d="M80 263L341 175 409 201 517 222 675 167V270" fill="#0d3137"/>
+<g fill="none" stroke="#85eaca" opacity=".44" stroke-width="1.3">
+<use href="#wave" y="0"/><use href="#wave" y="6"/><use href="#wave" y="12"/><use href="#wave" y="18"/><use href="#wave" y="24"/><use href="#wave" y="30"/><use href="#wave" y="36"/><use href="#wave" y="42"/><use href="#wave" y="48"/><use href="#wave" y="54"/><use href="#wave" y="60"/><use href="#wave" y="66"/><use href="#wave" y="72"/><use href="#wave" y="78"/><use href="#wave" y="84"/><use href="#wave" y="90"/></g>
+<path fill="url(#fog)" d="M0 0h640v260H0z"/></svg>

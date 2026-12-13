@@ -92,11 +92,11 @@ function draw(el,r) {
   const panel=find(".canvas");
   const chart=createChart(panel,{
     autoSize:true,
-    layout:{background:{type:ColorType.Solid,color:"#fffefa"},textColor:"#62594d",fontSize:11,attributionLogo:true},
-    grid:{vertLines:{color:"#f2efe8"},horzLines:{color:"#ebe6dc"}},
+    layout:{background:{type:ColorType.Solid,color:"#ffffff"},textColor:"#496264",fontSize:11,attributionLogo:true},
+    grid:{vertLines:{color:"#ebf2f0"},horzLines:{color:"#deebe8"}},
     rightPriceScale:{borderVisible:false,scaleMargins:{top:.09,bottom:.09}},
     localization:{locale:"ja-JP",dateFormat:"yyyy/MM/dd"},
-    timeScale:{borderColor:"#dfd9cd",fixLeftEdge:true,fixRightEdge:true,minBarSpacing:1.3,
+    timeScale:{borderColor:"#d3e2df",fixLeftEdge:true,fixRightEdge:true,minBarSpacing:1.3,
       lockVisibleTimeRangeOnResize:true,rightOffset:0},
     crosshair:{mode:CrosshairMode.Normal},
     handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},

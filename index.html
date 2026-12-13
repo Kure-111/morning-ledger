@@ -4,20 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'sha256-3pRED1tOXas1FXFoPb9TGCjmYe9XQsmO9OV23khV2nY='; connect-src https://api.github.com; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
-<meta name="theme-color" content="#f8f6f0">
+<meta name="theme-color" content="#f2f6f5">
 <meta name="robots" content="noindex,nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="manifest" href="./manifest.json">
-<link rel="apple-touch-icon" href="touch.png">
-<link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="manifest" href="./manifest.json?v=6">
+<link rel="apple-touch-icon" href="touch.png?v=6">
+<link rel="icon" href="icon-192.png?v=6">
+<link rel="stylesheet" href="style.css?v=6">
 <title>朝の取引ノート</title>
-<script type="module" src="app.mjs?v=5"></script>
+<script type="module" src="app.mjs?v=6"></script>
 </head>
 <body>
-<header><div><img src="icon-192.png" width="32" height="32" alt=""><strong>朝の取引ノート</strong><button id="refresh" hidden>↻ 更新</button></div></header>
+<header><div><img src="icon-192.png?v=6" width="34" height="34" alt=""><strong>朝の取引ノート</strong><button id="refresh" hidden><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg>更新</button></div></header>
 <main>
-<p id="status" role="status"></p>
+<div id="status" hidden><span role="status"></span><button aria-label="通知を閉じる">×</button></div>
 <section id="settings">
 <div class="dawn"><small>MORNING LEDGER</small><h1>朝の取引ノート</h1></div>
 <form id="unlock" method="post" hidden>
@@ -40,16 +40,21 @@
 </section>
 <section id="remember" hidden><b>次回は端末認証で開けます</b><p>この端末のパスキーでトークンを暗号化して保存します。</p><button id="saveKey" class="primary">パスキーを設定</button></section>
 <div id="view"></div>
+<div class="skeleton" hidden aria-hidden="true"><i></i><i></i><i></i></div>
 </main>
 <nav hidden>
 <button data-tab="home"><svg viewBox="0 0 24 24"><path d="M2 17h20M5 21h14M6 17a6 6 0 0 1 12 0M12 3v4M3 8l3 3m15-3-3 3"/></svg>朝の確認</button>
+<button data-tab="market"><svg viewBox="0 0 24 24"><path d="M5 3v5m0 8v5M12 2v3m0 8v6m7-12v4m0 7v4"/><rect x="3" y="8" width="4" height="8"/><rect x="10" y="5" width="4" height="8"/><rect x="17" y="11" width="4" height="7"/></svg>相場</button>
 <button data-tab="assets"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l5-6 4 3 5-7"/></svg>資産・履歴</button>
 <button data-tab="setup"><svg viewBox="0 0 24 24"><path d="M3 7h4m6 0h8M3 17h9m6 0h3"/><circle cx="10" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>設定</button>
 </nav>
-<dialog><form id="editor">
-<h2></h2><p></p>
+<dialog aria-labelledby="editTitle"><form id="editor">
+<h2 id="editTitle"></h2><p></p>
+<div id="entryFields">
 <label id="priceLabel"><span></span><input name="price" type="number" inputmode="decimal" step="any" min="0.01" required></label>
 <label id="qtyLabel">約定株数<input name="qty" type="number" inputmode="numeric" step="1" min="1"></label>
-<div class="row"><button type="button" id="cancel">戻る</button><button class="primary">確認して保存</button></div>
+</div>
+<div id="review" hidden></div><div id="problem" role="alert"></div>
+<div class="ops"><button type="button" id="cancel">キャンセル</button><button class="primary">内容を確認</button></div>
 </form></dialog>
 </body></html>

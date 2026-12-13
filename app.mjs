@@ -1,26 +1,42 @@
-import {github,discover} from "./api.mjs?v=2";
+import {github,discover} from "./api.mjs?v=3";
 import {seal,unlock} from "./vault.mjs?v=2";
 import {stale,update} from "./journal.mjs";
-import {home,assets,n} from "./view.mjs";
+import {home,assets,n} from "./view.mjs?v=3";
+import {bindCharts,showJob} from "./market.mjs?v=3";
 
 const $ = s=>document.querySelector(s);
 const key="morning-journal.connection";
 const login=$("#login"), dialog=$("dialog"), editor=$("#editor");
-let state, api, tab="setup", pending, busy=false, connection;
+let state, api, tab="setup", pending, busy=false, connection, timer, requestTime=0;
+
+async function checkJob() {
+  clearTimeout(timer);
+  if(!state || tab!=="home" || document.hidden) return;
+  const source=api;
+  const job=await source.latestRun().catch(()=>null);
+  if(source!==api || tab!=="home") return;
+  const queued=Date.now()-requestTime<60000 && (!job || Date.parse(job.created_at)<requestTime-5000);
+  showJob(queued?{status:"queued"}:job,state.report);
+  timer=setTimeout(checkJob,queued || (job && job.status!=="completed")?15000:60000);
+}
+document.addEventListener("visibilitychange",checkJob);
 
 function message(text,ok=false) {
   $("#status").textContent=text;
   $("#status").className=ok?"ok":"";
 }
 function render() {
+  document.body.classList.toggle("connected",Boolean(state));
   $("nav").hidden=$("#refresh").hidden=!state;
   $("#settings").hidden=tab!=="setup";
   $("#remember").hidden=tab!=="setup" || !state || !window.PublicKeyCredential || !!JSON.parse(localStorage.getItem(key)||"null")?.id;
   document.querySelectorAll("[data-tab]").forEach(el=>el.classList.toggle("active",el.dataset.tab===tab));
   $("#view").innerHTML=tab==="setup"?"":`${stale(state)?'<p class="alert">記録更新済み。判定・余力・候補は前回分です。再計算後に再読込してください。</p>':""}
     ${tab==="home"?home(state):assets(state)}
-    <section><button class="primary" id="run">今すぐ再計算</button>
+    <section class="recalc"><button class="primary" id="run">今すぐ再計算</button>
     <label><input type="checkbox" id="notify"> Discordにも送る</label></section>`;
+  if(tab==="home") bindCharts(state.report);
+  checkJob();
   window.scrollTo(0,0);
 }
 async function task(fn) {
@@ -100,6 +116,8 @@ document.addEventListener("click",e=>{
     const notify=$("#notify").checked;
     task(async()=>{
       await api.run(notify);
+      requestTime=Date.now();
+      checkJob();
       message("再計算を依頼しました。完了後に再読込してください。",true);
       window.scrollTo(0,0);
     });

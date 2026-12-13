@@ -96,3 +96,65 @@ svg{width:100%;display:block}
 [hidden]{display:none!important}
 @media(min-width:600px){main{padding-inline:24px}section,article{padding:22px}dl{grid-template-columns:repeat(3,1fr)}td{font-size:16px}.dawn{padding:28px 26px 42px}.hero.dawn{background-size:100% auto;background-position:center 48%}}
 @media(prefers-reduced-motion:no-preference){dialog[open]{animation:appear .15s ease-out}@keyframes appear{from{transform:translateY(20px);opacity:.3}}}
+.clock,.reason,.markets{padding:15px}
+.timings{display:grid;grid-template-columns:1fr 1fr;margin:12px 0 6px;gap:8px}
+.timings div,.basis,.key{font-size:12px;color:var(--muted)}
+.timings b{display:block;font-size:clamp(14px,3.9vw,17px);color:var(--ink)}
+.clock p{font-size:12px;margin:5px 0 0}
+#jobState{color:var(--teal);font-size:12px;font-weight:700}
+#jobState.loss{color:var(--red)}
+#jobState.pending{color:var(--orange)}
+.reason h3{font-size:17px}
+.reason p{line-height:1.75;color:var(--ink)}
+.basis{padding-top:9px;border-top:1px solid var(--rule)}
+.switch{display:flex;background:#f1eee6;border-radius:11px;padding:3px;gap:2px}
+.switch button{font-size:13px;min-height:40px;border:none;background:transparent;flex:1;padding:5px 9px;color:#675c50;border-radius:9px}
+.switch [aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 4px #2b190c25}
+.quote .switch button{white-space:nowrap;padding-inline:6px;min-width:44px;flex:auto}
+.indexTabs{margin:8px 0}
+.quote{margin:14px 0 8px}
+.quote strong{font-size:24px;letter-spacing:-.02em}
+.quote span{display:block;font-weight:600;font-size:12px}
+.down{color:var(--teal)}
+.up{color:var(--red)}
+.plot{touch-action:pan-y;cursor:crosshair;user-select:none}
+.plot text{font:14px sans-serif;fill:#64594e}
+.scrub{min-height:34px;margin:0;accent-color:var(--orange);padding:0;cursor:ew-resize}
+.prices output{display:block;font-size:13px;color:var(--muted)}
+.prices output b{color:var(--ink);font-size:15px}
+.averages{display:flex;gap:7px;flex-wrap:wrap;font-weight:700;font-size:12px;margin:7px 0}
+.averages span{color:#bd4809}
+.averages span+span{color:#3d65b6}
+.averages span+span+span{color:#8650a1}
+.stock summary{font-size:15px;color:var(--orange)}
+.stock{margin-bottom:10px}
+.work,aside{min-width:0}
+@media(min-width:940px){
+  .connected main,.connected header>div{max-width:1240px;padding-inline:34px}
+  .connected header{background:var(--paper);position:sticky;top:0;z-index:2;border-bottom:1px solid var(--rule)}
+  .connected header>div{height:78px}
+  .connected main{padding-top:24px;padding-bottom:60px}
+  html{scroll-padding-top:96px}
+  nav{bottom:auto;top:11px;max-width:430px;padding:3px;background:#ede9df;border:none;border-radius:15px;gap:3px}
+  nav button{display:flex;align-items:center;justify-content:center;gap:7px;font-size:15px}
+  nav svg{margin:0;width:22px;height:22px}
+  nav .active{background:white;box-shadow:0 1px 6px #251b1410}
+  .dashboard{display:grid;grid-template-columns:minmax(354px,36fr) minmax(0,64fr);gap:24px;align-items:start}
+  .dashboard aside{position:sticky;top:100px}
+  .dashboard aside dl{grid-template-columns:1fr 1fr}
+  .dashboard aside .hero.dawn{padding:24px 18px 38px;background-size:100% 100%}
+  .dashboard aside h1{font-size:25px}
+  .dashboard .work>section:first-child,.dashboard aside>section:first-child{margin-top:0}
+  .clock,.reason,.markets{padding:20px}
+  .plot text{font-size:11px}
+  .prices output,.averages{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px}
+  .prices output{row-gap:3px}
+  .quote strong{font-size:30px}
+  .quote span{display:inline-block;font-size:14px}
+  .switch button{font-size:15px;min-width:70px}
+  .timings b{font-size:16px}
+  .recalc{margin-left:calc(36% + 15px);display:flex;align-items:center;gap:18px}
+  .recalc label{min-width:160px}
+  .recalc button{flex:1}
+}
+@media(min-width:940px) and (max-height:770px){.dashboard aside{position:static}}

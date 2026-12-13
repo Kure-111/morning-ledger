@@ -65,5 +65,9 @@ export function github({repo, branch, token}) {
     await request("/actions/workflows/daily_screener.yml/dispatches","POST",
       {ref:branch,inputs:{notify_discord:String(notify)}});
   }
-  return {read,save,run};
+  async function latestRun() {
+    const data=await request("/actions/workflows/daily_screener.yml/runs?per_page=1&branch="+encodeURIComponent(branch));
+    return data.workflow_runs[0];
+  }
+  return {read,save,run,latestRun};
 }

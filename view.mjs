@@ -1,4 +1,5 @@
 import {today, snapshot, stale} from "./journal.mjs";
+import {clockPanel,marketPanel,stockPanel} from "./market.mjs?v=3";
 
 export const esc = v => String(v ?? "—").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
 export const n = x => Number.isFinite(x) ? x.toLocaleString("ja-JP",{maximumFractionDigits:2}) : "—";
@@ -18,6 +19,7 @@ function plan(c,i,r,a) {
     <p>想定寄値 ${n(c.est_open)} × ${n(c.shares)}株 ・ 大失敗ライン目安 ${n(c.d0_line)}<br>${esc(c.tp1_note)}
     ${c.tp_price!=null?`<br>TP目安 ${n(c.tp_price)}円 × ${n(c.tp_shares)}株`:""}</p>
     ${eligible?action("buy",i,c.side==="SHORT"?"空売り登録":"買った登録","primary"):""}
+    ${stockPanel(c.ticker,c.sl_price_tick,r)}
     <details><summary>想定建玉とリスク</summary><p>順位 ${n(c.rank)} ｜ ${esc(c.engine)} ｜ ${esc(c.rec_tag)}<br>
     建玉 ¥${n(c.pos_yen)} ｜ 最大損失 ¥${n(c.max_loss_yen)}（${n(c.max_loss_pct_eq)}%）<br>
     SL幅 ${n(c.sl_dist)}（${n(c.sl_pct)}%） ｜ 残玉SL ${n(c.rem_sl_price)}<br>
@@ -37,7 +39,7 @@ export function home(state) {
   const other=group(false);
   return `${r.target_date<today() || r.historical?'<p class="alert">過去の結果です。発注には使用できません。</p>':""}
     ${items.some(x=>x.row?.alert_level==="EXIT")?'<p class="alert">明朝の決済あり　約定済みか確認してから操作</p>':""}
-    <section class="morning"><div class="dawn hero">
+    <div class="dashboard"><aside><section class="morning"><div class="dawn hero">
     <small>${esc(r.target_date.replaceAll("-"," / "))}　寄付想定</small>
     <h1>${m.mode==="PAUSE"?"新規はお休み":m.side==="SHORT"?"空売り候補":"買い候補"}${m.mode==="PAUSE"?"":" "+group(true).length+"件"}</h1>
     <b>${esc(m.mode)}　·　VIX ${n(m.vix)}</b></div>
@@ -45,7 +47,12 @@ export function home(state) {
     <a href="#holds" class="${items.some(x=>x.row?.alert_level==="EXIT")?"loss":""}">決済予定<strong>${items.filter(x=>x.row?.alert_level==="EXIT").length} 件</strong></a>
     <a href="#etf">米国ETF<strong>${e.on?"ON":"OFF"}</strong></a>
     <a href="#plans">おすすめ<strong>${group(true).length} 件</strong></a></div></section>
-    <details class="weather"><summary>${esc(m.macro6_ja)}</summary><p>${esc(r.signal_date)} 終値 ・ ${esc(m.mode_label)}</p></details>
+    ${clockPanel(r)}
+    <section class="reason"><small>${m.mode==="PAUSE"?"新規売買を休止する理由":"今回の判定"}</small>
+    <h3>${esc(m.macro6_ja)}</h3><p>${esc(r.explanation||m.mode_label)}</p>
+    <div class="basis">国内終値 ${esc(r.signal_date)}<br>S&amp;P500 ${esc(e.date)} ・ VIX ${esc(m.vix_date)}</div>
+    </section></aside>
+    <div class="work">${marketPanel(r)}
     <h2 id="holds"><small>01</small> 保有・決済　${items.length}件</h2>
     ${items.map(({p,i,row:x})=>`<article class="${x?.alert_level==="EXIT"?"urgent":""}">
       <h3>${esc(p.ticker)}　${esc(p.name)}　${n(p.shares)}株</h3>
@@ -53,6 +60,7 @@ export function home(state) {
       <p>${esc(p.engine)} ｜ ${esc(p.side)} ｜ ${esc(p.entry_date)} ｜ ${n(x?.hold_bdays)}営業日<br>
       建値 ${n(p.entry_price)} ｜ 終値 ${n(x?.close)} ｜ 含み ¥${n(x?.unrealized_pnl)}<br>
       初期SL ${n(p.sl_price_tick??(p.entry_price+(p.side==="SHORT"?1:-1)*p.sl_dist))} ${p.tp1_filled?"・一部利確済み":""}</p>
+      ${stockPanel(p.ticker,p.sl_price_tick,r)}
       <div class="row">${(x?.partial_allowed??p.partial_allowed)&&!p.tp1_filled?action("partial",i,"半分利確済みにする"):""}
       ${action("sell",i,p.side==="SHORT"?"買戻し完了":"売却完了","loss")}</div></article>`).join("")||"<p>アクションなし・保有なし</p>"}
     <details id="etf"><summary><small>02</small> 米国株ETF　${e.on?"ON":"OFF"}　¥${n(e.target)}</summary>
@@ -67,7 +75,7 @@ export function home(state) {
     <details><summary>判定の詳細・更新時刻</summary>
       <p>${esc(r.generated_at)}<br>${esc(m.macro6)} ｜ VIX ${esc(m.vix_date)}</p>
       ${r.todos.map(t=>`<h3>${esc(t.title)}</h3><p>${esc(t.summary)}</p>${t.details.map(line=>`<p>${esc(line)}</p>`).join("")}`).join("")}
-    </details>`;
+    </details></div></div>`;
 }
 
 function chart(rows,keys,label) {
@@ -90,7 +98,7 @@ function chart(rows,keys,label) {
 export function assets(state) {
   const {history:h,trades:t,report:r}=state, a=snapshot(state), b=r.assets;
   const total=t.reduce((s,p)=>s+p.realized_pnl,0);
-  return `<section class="hero"><small>現在総資産</small><br><strong>¥${n(a.equity)}</strong>
+  return `<div class="dashboard"><aside><section class="hero"><small>現在総資産</small><br><strong>¥${n(a.equity)}</strong>
     <p>Peak ¥${n(a.peak)}　DD ${n(a.dd_pct)}%</p>
     <b>純損益 ¥${n(a.net_profit)}　${n(a.return_pct)}%</b></section>
     <section><div class="row">${action("balance",0,"残高更新","primary")}${action("in",0,"入金")}${action("out",0,"出金")}</div>
@@ -98,11 +106,11 @@ export function assets(state) {
     <small>${stale(state)?"前回の計算結果":"直近の判定"}</small>
     <dl>${metric("DDブレーキ","×"+n(b.brake_multiplier))}${metric("実効リスク",n(b.effective_risk_pct)+"%")}
     ${metric("信用余力","¥"+n(b.remaining_power))}${metric("保有評価額","¥"+n(b.holdings_value))}</dl></section>
-    <section>${chart(h,["equity","peak"],"総資産（緑）・Peak（破線）円")}${chart(h,["dd_pct"],"ドローダウン %")}</section>
+    </aside><div class="work"><section>${chart(h,["equity","peak"],"総資産（緑）・Peak（破線）円")}${chart(h,["dd_pct"],"ドローダウン %")}</section>
     <details><summary>日別の記録　${h.length}日</summary>${[...h].reverse().map(p=>`<p>${esc(p.date)}　${esc(p.mode)} ｜ VIX ${n(p.vix)}<br>¥${n(p.equity)} ｜ Peak ${n(p.peak)} ｜ DD ${n(p.dd_pct)}%<br>純損益 ${n(p.net_profit)}円 (${n(p.return_pct)}%) ｜ 入出金累計 ${n(p.cumulative_cashflow)}円 ｜ 保有 ${n(p.holding_count)}件</p>`).join("")}</details>
     <section><h3>決済履歴　${t.length}件</h3>
     <b>勝率 ${t.length?n(t.filter(p=>p.realized_pnl>0).length/t.length*100)+"%":"—"} ｜ 合計 ¥${n(total)}</b>
     <p>一部決済も1件。諸費用を除く売買差額です。</p>
     ${[...t].reverse().map(p=>`<hr><b>${esc(p.ticker)} ${esc(p.name)}　¥${n(p.realized_pnl)}</b>
-      <p>${esc(p.date)} ｜ ${esc(p.mode)} ${p.partial?"一部決済":""}<br>買 ${n(p.buy_price)} ｜ 売 ${n(p.sell_price)} ｜ ${n(p.shares)}株</p>`).join("")}</section>`;
+      <p>${esc(p.date)} ｜ ${esc(p.mode)} ${p.partial?"一部決済":""}<br>買 ${n(p.buy_price)} ｜ 売 ${n(p.sell_price)} ｜ ${n(p.shares)}株</p>`).join("")}</section></div></div>`;
 }

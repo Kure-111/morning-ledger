@@ -1,28 +1,36 @@
-import {github,discover} from "./api.mjs?v=4";
+import {github,discover} from "./api.mjs?v=7";
 import {seal,unlock} from "./vault.mjs?v=2";
-import {stale,update} from "./journal.mjs";
-import {home,assets,n,etfBar,graphs} from "./view.mjs?v=6";
-import {bindCharts,showJob,clearCharts} from "./market.mjs?v=6";
+import {stale,update,today} from "./journal.mjs";
+import {home,assets,n,etfBar,graphs,bindGraphs,otherPlans} from "./view.mjs?v=7";
+import {bindCharts,showJob,clearCharts} from "./market.mjs?v=7";
 
 const $ = s=>document.querySelector(s);
 const key="morning-journal.connection";
 const login=$("#login"), dialog=$("dialog"), editor=$("#editor");
 let state,api,tab="setup",pending,busy=false,connection,timer,requestTime=0;
-let rendered,toastTimer,jobSequence=0;
+let rendered,renderDay,toastTimer,jobSequence=0;
 const overview=()=>tab==="home"||tab==="market";
 const offsets={home:0,assets:0};
 
-async function checkJob() {
+let nextPoll=0;
+async function checkJob(force=false) {
   clearTimeout(timer);
   const id=++jobSequence;
   if(!state || !overview() || document.hidden) return;
+  if(renderDay!==today()) return render();
+  if(!force && nextPoll>Date.now() && $("#jobState")?.textContent) {
+    timer=setTimeout(checkJob,nextPoll-Date.now());
+    return;
+  }
   const job=await api.latestRun().catch(()=>null);
   if(id!==jobSequence || !overview()) return;
   const queued=Date.now()-requestTime<60000 && (!job || Date.parse(job.created_at)<requestTime-5000);
   showJob(queued?{status:"queued"}:job,state.report);
-  timer=setTimeout(checkJob,queued || (job && job.status!=="completed")?15000:60000);
+  const delay=queued || (job && job.status!=="completed")?15000:60000;
+  nextPoll=Date.now()+delay;
+  timer=setTimeout(checkJob,delay);
 }
-document.addEventListener("visibilitychange",checkJob);
+document.addEventListener("visibilitychange",()=>checkJob(true));
 
 function message(text,ok=false,loading=false) {
   clearTimeout(toastTimer);
@@ -47,7 +55,8 @@ function render(y=0) {
   const view=$("#view");
   view.hidden=tab==="setup";
   if(!state) return;
-  if(rendered!==state) {
+  if(rendered!==state || renderDay!==today()) {
+    renderDay=today();
     clearCharts();
     rendered=state;
     offsets.home=offsets.assets=0;
@@ -61,10 +70,19 @@ function render(y=0) {
   $("#portfolio").hidden=tab!=="assets";
   if(overview() && !$("#daily").childElementCount) {
     $("#daily").innerHTML=home(state);
+    const other=$(".other");
+    if(other) other.ontoggle=()=>{
+      if(!other.open || !other.isConnected) return;
+      other.insertAdjacentHTML("beforeend",otherPlans(state));
+      other.ontoggle=null;
+    };
     $(".held.change")?.setAttribute("id","changes");
     bindCharts(state.report);
   }
-  if(tab==="assets"&&!$("#portfolio").childElementCount) $("#portfolio").innerHTML=assets(state);
+  if(tab==="assets"&&!$("#portfolio").childElementCount) {
+    $("#portfolio").innerHTML=assets(state);
+    bindGraphs(state.history);
+  }
   checkJob();
   if(tab==="market") $("#market").scrollIntoView();
   else window.scrollTo(0,y);
@@ -132,7 +150,13 @@ $("#logout").onclick=()=>{
   location.reload();
 };
 $("#refresh").onclick=()=>task(async()=>{
-  state=await api.read();
+  const latest=await api.read(state);
+  if(latest===state) {
+    checkJob(true);
+    message("最新の記録です。変更はありません。",true);
+    return;
+  }
+  state=latest;
   render();
   message("最新の記録を読み込みました。",true);
 },"最新の記録を取得中…");
@@ -157,13 +181,16 @@ document.addEventListener("click",e=>{
     document.querySelectorAll("[data-span]").forEach(b=>b.setAttribute("aria-pressed",String(b===btn)));
     const h=state.history;
     const cutoff=Date.parse(h.at(-1)?.date)-(Number(span)-1)*86400000;
-    $("#graphs").innerHTML=graphs(Number(span)?h.filter(p=>Date.parse(p.date)>=cutoff):h);
+    const rows=Number(span)?h.filter(p=>Date.parse(p.date)>=cutoff):h;
+    $("#graphs").innerHTML=graphs(rows);
+    bindGraphs(rows);
   }
   if(btn.id==="run") {
     const notify=$("#notify").checked;
     task(async()=>{
       await api.run(notify);
       requestTime=Date.now();
+      nextPoll=0;
       tab="home";
       render();
       message("再計算を依頼しました。完了後に「更新」を押してください。",true);
@@ -204,10 +231,12 @@ editor.onsubmit=e=>{
   const {op,i}=pending;
   if(!pending.draft) {
     const price=editor.elements.price.valueAsNumber, qty=editor.elements.qty.valueAsNumber;
-    const draft=structuredClone(state);
+    const {report,...records}=state;
+    const draft={...structuredClone(records),report};
     try { pending.changed=update(draft,op,i,price,qty); }
     catch(err) { $("#problem").textContent=err.message;return; }
     pending.draft=draft;
+    pending.day=today();
     const shares=op==="sell"?state.account.positions[i].shares:qty;
     let summary=Number.isFinite(shares)?`¥${n(price)} × ${n(shares)}株`:`¥${n(price)}`;
     if(op==="sell"||op==="partial") summary+=`\n実現損益　${n(draft.trades.at(-1).realized_pnl)}円\n残り　${op==="sell"?0:n(draft.account.positions[i].shares)}株`;
@@ -216,6 +245,11 @@ editor.onsubmit=e=>{
     $("#review").textContent=summary;
     setReview(true);
     document.activeElement.blur();
+    return;
+  }
+  if(pending.day!==today()) {
+    setReview(false);
+    $("#problem").textContent="日付が変わりました。記録日と入力内容を再確認してください。";
     return;
   }
   const {draft,changed}=pending;

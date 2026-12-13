@@ -38,8 +38,9 @@ export function github({repo, branch, token}) {
     if (!(await request("")).private) throw Error("非公開リポジトリだけに接続できます。");
     return (await request("/git/ref/heads/" + branch)).object.sha;
   }
-  async function read() {
+  async function read(previous) {
     const sha = await head();
+    if (previous?.sha === sha) return previous;
     const state = {sha};
     await Promise.all(Object.entries(files).map(async ([key,path]) => {
       state[key] = await request("/contents/" + path + "?ref=" + sha, "GET", undefined, true);

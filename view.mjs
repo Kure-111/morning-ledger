@@ -1,5 +1,5 @@
 import {today,snapshot,stale} from "./journal.mjs";
-import {clockPanel,marketPanel,stockPanel} from "./market.mjs?v=6";
+import {clockPanel,marketPanel,stockPanel} from "./market.mjs?v=7";
 
 export const esc = v => String(v ?? "—").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
 const numbers = new Intl.NumberFormat("ja-JP",{maximumFractionDigits:2});
@@ -67,6 +67,9 @@ function reason(r) {
     <div class="basis">国内終値 ${date(r.signal_date)}<br>S&amp;P500 ${date(r.step2.date)} ・ VIX ${date(m.vix_date)}</div></section>`;
 }
 
+export function otherPlans({report:r,account:a}) {
+  return r.step3.map((c,i)=>c.recommended?"":plan(c,i,r,a)).join("");
+}
 export function home(state) {
   const {report:r,account:a}=state, m=r.market;
   const items=a.positions.map((p,i)=>({p,i,row:r.step1.find(x=>x.ticker===p.ticker&&x.entry_date===p.entry_date&&x.entry_price===p.entry_price)}));
@@ -88,13 +91,13 @@ export function home(state) {
   const step3=`${heading("plans","03","新規候補",order.length+"銘柄")}
     ${m.side==="LONG"?'<div class="guide">8:53〜8:57　前日終値より高い気配を確認</div>':""}
     ${picks.map(showPlan).join("")||`<p class="empty">${paused?"新規の売買はありません。":esc(r.todos[2].summary)}</p>`}
-    ${others.length?`<details class="other"><summary>その他の上位候補　${others.length}銘柄</summary>${others.map(showPlan).join("")}</details>`:""}`;
+    ${others.length?`<details class="other"><summary>その他の上位候補　${others.length}銘柄</summary></details>`:""}`;
   return `${r.target_date<today()||r.historical?'<p class="alert">過去の結果です。発注には使用できません。</p>':""}
     <div class="dashboard briefing">
     <section class="morning"><div class="dawn hero">
       <small>${date(r.target_date)}　寄付予定</small>
       <h1>${heroTitle}</h1>
-      <a href="#decision"><b>${esc(m.mode)}　·　VIX ${n(m.vix)}</b>　判定理由 ↘</a></div>
+      <a href="#decision"><b>${esc(m.mode)}　·　VIX ${n(m.vix)}</b><span>判定理由 ↓</span></a></div>
       <div class="jump">
       <a href="#holds" class="${exits.length?"danger":""}">決済予定<strong>${exits.length}</strong></a>
       <a href="#${changes.length?"changes":"holds"}" class="${changes.length?"amend":""}">SL変更<strong>${changes.length}</strong></a>
@@ -133,12 +136,59 @@ function chart(rows,keys,label) {
     <svg role="img" aria-label="${label}" viewBox="0 0 316 120"><defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="${color}" stop-opacity=".19"/><stop offset="100%" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
     <path d="M8 12H308 M8 60H308 M8 108H308" stroke="#e0e9e6" stroke-dasharray="3 3"/>
     <polygon points="8,114 ${pts(keys[0])} 308,114" fill="url(#${id})" opacity="${rows.length===1?0:1}"/>
-    ${series.join("")}</svg>
+    ${series.join("")}<line class="marker" x1="0" x2="0" y1="5" y2="114" stroke="#537875" stroke-dasharray="3 3" transform="translate(${x(rows.length-1)} 0)"/></svg>
     <div class="row basis">${date(rows[0].date)}<span>${rows.length===1?"初回記録":date(rows.at(-1).date)}</span></div></div>`;
 }
 
 export function graphs(h) {
-  return chart(h,["equity","peak"],"総資産とPeak")+chart(h,["dd_pct"],"ドローダウン");
+  if(!h.length) return "<p>初回の記録を待っています。</p>";
+  return `<div class="reading"><div class="row"><b></b><small>${h.length>1?"グラフをなぞって確認":"初回記録"}</small></div>
+    <dl><div><dt>総資産</dt><dd></dd></div><div><dt>Peak</dt><dd></dd></div><div><dt>DD</dt><dd></dd></div></dl></div>`
+    +chart(h,["equity","peak"],"総資産とPeak")+chart(h,["dd_pct"],"ドローダウン");
+}
+export function bindGraphs(h) {
+  if(!h.length) return;
+  const root=document.querySelector("#graphs"),last=h.length-1;
+  const fields=root.querySelectorAll(".reading b,.reading dd");
+  const charts=[...root.querySelectorAll("svg")];
+  let index=-1;
+  function select(i) {
+    i=Math.max(0,Math.min(last,i));
+    if(i===index) return;
+    index=i;
+    const p=h[i];
+    const values=[p.date.replaceAll("-","/"),"¥"+n(p.equity),"¥"+n(p.peak),n(p.dd_pct)+"%"];
+    fields.forEach((field,j)=>field.textContent=values[j]);
+    for(const svg of charts) {
+      for(const [j,line] of svg.querySelectorAll("polyline").entries()) {
+        const point=line.points.getItem(i),dot=svg.querySelectorAll("circle")[j];
+        dot.setAttribute("cx",point.x);
+        dot.setAttribute("cy",point.y);
+        svg.querySelector(".marker").setAttribute("transform","translate("+point.x+" 0)");
+      }
+      svg.setAttribute("aria-valuenow",i);
+      svg.setAttribute("aria-valuetext",values.join("　"));
+    }
+  }
+  for(const svg of charts) {
+    if(!last) break;
+    svg.setAttribute("tabindex","0");
+    svg.setAttribute("role","slider");
+    svg.setAttribute("aria-valuemin","0");
+    svg.setAttribute("aria-valuemax",last);
+    svg.onkeydown=e=>{
+      if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key)) return;
+      e.preventDefault();
+      select({ArrowLeft:index-1,ArrowRight:index+1,Home:0,End:last}[e.key]);
+    };
+    svg.onpointerdown=e=>{svg.setPointerCapture(e.pointerId);svg.onpointermove(e)};
+    svg.onpointermove=e=>{
+      if(e.pointerType!=="mouse"&&!svg.hasPointerCapture(e.pointerId)) return;
+      const box=svg.getBoundingClientRect();
+      select(Math.round(((e.clientX-box.left)*316/box.width-8)*last/300));
+    };
+  }
+  select(last);
 }
 export function assets(state) {
   const {history:h,trades:t,report:r}=state,a=snapshot(state),b=r.assets;
@@ -155,7 +205,7 @@ export function assets(state) {
     <p class="meta">入出金累計 ¥${n(a.cumulative_cashflow)} ・ 保有 ${a.holding_count}銘柄</p></section>
     </aside><div class="work">
     <section class="growth"><div class="row"><h3>資産推移</h3><div class="switch">${[30,90,0].map(d=>`<button data-span="${d}" aria-pressed="${d===0}">${d?d+"日":"全期間"}</button>`).join("")}</div></div>
-    <p class="legend">総資産 <span>Peak</span></p><div id="graphs">${graphs(h)}</div></section>
+    <div id="graphs">${graphs(h)}</div></section>
     <details><summary>日別の記録　${h.length}日</summary>${[...h].reverse().map(p=>`<p>${date(p.date)}　${esc(p.mode)} ｜ VIX ${n(p.vix)}<br>¥${n(p.equity)} ｜ Peak ${n(p.peak)} ｜ DD ${n(p.dd_pct)}%<br>純損益 ${n(p.net_profit)}円 (${n(p.return_pct)}%) ｜ 入出金累計 ${n(p.cumulative_cashflow)}円 ｜ 保有 ${n(p.holding_count)}件</p>`).join("")}</details>
     <section class="ledger"><h3>決済履歴</h3>
     <dl>${metric("勝率",t.length?n(wins/t.length*100)+"%":"—")}${metric("実現損益",money(total))}</dl>

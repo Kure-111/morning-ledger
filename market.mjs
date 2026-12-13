@@ -1,4 +1,3 @@
-import {createChart,CandlestickSeries,LineSeries,CrosshairMode,ColorType,LineStyle} from "./lightweight-charts-5.4.0.mjs";
 const names={sp:"S&P500",nk:"日経平均",vix:"VIX"};
 const fmt=v=>Number.isFinite(v)?v.toLocaleString("ja-JP",{maximumFractionDigits:2}):"—";
 const shortDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)?s.slice(5).replace("-","/"):"—";
@@ -41,6 +40,7 @@ export function showJob(job,report) {
 
 const notice=`<a class="credit" href="https://www.tradingview.com/" rel="noopener noreferrer" target="_blank">TradingView Lightweight Charts™<br>Copyright (с) 2025 TradingView, Inc. https://www.tradingview.com/</a>`;
 const active=new Map();
+let observer;
 
 export function marketPanel(r) {
   if(!r.charts) return "<p>再計算後にチャートが表示されます。</p>";
@@ -59,12 +59,30 @@ function remove(el) {
   active.delete(el);
 }
 export function clearCharts() {
+  observer?.disconnect();
   for(const el of active.keys()) remove(el);
   document.body.classList.remove("chart-open");
 }
 
-function draw(el,r) {
+async function draw(el,r) {
   remove(el);
+  const loading=document.createElement("div");
+  loading.className="chartLoading";
+  loading.textContent="チャートを準備中…";
+  el.replaceChildren(loading);
+  try {
+    const lib=await import("./lightweight-charts-5.4.0.mjs");
+    if(loading.isConnected) mount(el,r,lib);
+  } catch {
+    if(!el.isConnected) return;
+    const retry=document.createElement("button");
+    retry.textContent="チャートを再読み込み";
+    retry.onclick=()=>draw(el,r);
+    el.replaceChildren(retry);
+  }
+}
+
+function mount(el,r,{createChart,CandlestickSeries,LineSeries,CrosshairMode,ColorType,LineStyle}) {
   const ticker=el.dataset.indexKey, vix=ticker==="vix";
   const data=valid(r.charts[ticker]).filter(row=>/^\d{4}-\d{2}-\d{2}$/.test(row[0]) && (vix||row.slice(1,4).every(Number.isFinite)));
   if(!data.length) {el.textContent="データがありません。";return;}
@@ -137,11 +155,14 @@ function draw(el,r) {
     chart.clearCrosshairPosition();
     inspect(last);
   }
+  let previousRange="";
   axis.subscribeVisibleLogicalRangeChange(bounds=>{
     if(!bounds) return;
     const start=Math.min(last,Math.max(0,Math.ceil(bounds.from-.01)));
     const end=Math.max(0,Math.min(last,Math.floor(bounds.to+.01)));
     const count=end-start+1;
+    if(previousRange===start+":"+end) return;
+    previousRange=start+":"+end;
     find(".extent").textContent=`${data[start][0]} 〜 ${data[end][0]}　${count}営業日`;
     el.querySelectorAll("[data-period]").forEach(b=>b.setAttribute("aria-pressed",String(end===last&&Number(b.dataset.period)===count)));
   });
@@ -195,17 +216,27 @@ function draw(el,r) {
 
 export function bindCharts(r) {
   const market=document.querySelector(".markets .prices");
-  if(market) draw(market,r);
-  document.querySelectorAll(".stock").forEach(d=>d.ontoggle=()=>{
-    if(!d.isConnected) return;
+  function loadMarket(){
+    observer?.disconnect();
+    draw(market,r);
+  }
+  if(market) {
+    observer=new IntersectionObserver(entries=>{
+      if(market.isConnected && !market.hasChildNodes() && entries.some(e=>e.isIntersecting)) loadMarket();
+    },{rootMargin:"280px"});
+    observer.observe(market);
+  }
+  const tasks=document.querySelector(".tasks");
+  tasks.addEventListener("toggle",({target:d})=>{
+    if(!d.isConnected||!d.matches(".stock")) return;
     const el=d.querySelector(".prices");
     if(d.open) draw(el,r);
-    else remove(el);
-  });
+    else {remove(el);el.replaceChildren();}
+  },true);
   document.querySelectorAll(".indexTabs button").forEach(b=>b.onclick=()=>{
     if(market.dataset.indexKey===b.dataset.index) return;
     document.querySelectorAll(".indexTabs button").forEach(t=>t.setAttribute("aria-pressed",String(t===b)));
     market.dataset.indexKey=b.dataset.index;
-    draw(market,r);
+    loadMarket();
   });
 }

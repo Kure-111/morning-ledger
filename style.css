@@ -33,8 +33,10 @@ h2 small,summary small,b small{margin-right:8px}
 #settings form{padding:18px 20px 22px}
 #settings h2{margin:0;font-size:21px}
 #settings p{font-size:13px;margin:6px 0 15px}
-.fields{display:grid;grid-template-columns:2fr 1fr;gap:10px}
-.fields label{margin:0}
+#login details{margin:18px 0 0;padding:0;border:0;border-top:1px solid var(--rule);border-radius:0}
+#login summary,#login a{font-size:14px;color:var(--orange)}
+#replace{width:calc(100% - 40px);margin:0 20px 12px}
+#remember{background:#fff3dd}
 #logout{width:calc(100% - 40px);margin:0 20px 20px;background:none;border:none;color:var(--red)}
 .jump{gap:0;padding:13px 0}
 .jump a{text-align:center;flex:1;text-decoration:none;color:var(--muted);font-size:12px;border-right:1px solid var(--rule)}

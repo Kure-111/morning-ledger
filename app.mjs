@@ -1,12 +1,12 @@
-import {github} from "./api.mjs";
-import {seal,unlock} from "./vault.mjs";
+import {github,discover} from "./api.mjs?v=2";
+import {seal,unlock} from "./vault.mjs?v=2";
 import {stale,update} from "./journal.mjs";
 import {home,assets,n} from "./view.mjs";
 
 const $ = s=>document.querySelector(s);
 const key="morning-journal.connection";
 const login=$("#login"), dialog=$("dialog"), editor=$("#editor");
-let state, api, tab="setup", pending, busy=false;
+let state, api, tab="setup", pending, busy=false, connection;
 
 function message(text,ok=false) {
   $("#status").textContent=text;
@@ -15,6 +15,7 @@ function message(text,ok=false) {
 function render() {
   $("nav").hidden=$("#refresh").hidden=!state;
   $("#settings").hidden=tab!=="setup";
+  $("#remember").hidden=tab!=="setup" || !state || !window.PublicKeyCredential || !!JSON.parse(localStorage.getItem(key)||"null")?.id;
   document.querySelectorAll("[data-tab]").forEach(el=>el.classList.toggle("active",el.dataset.tab===tab));
   $("#view").innerHTML=tab==="setup"?"":`${stale(state)?'<p class="alert">記録更新済み。判定・余力・候補は前回分です。再計算後に再読込してください。</p>':""}
     ${tab==="home"?home(state):assets(state)}
@@ -29,34 +30,46 @@ async function task(fn) {
   message("通信中…",true);
   try { await fn(); }
   catch(err) {
-    message(err instanceof TypeError?"通信できません。再読込して保存状況を確認してください。":err.message);
+    message(err.name==="NotAllowedError"?"端末認証を完了できませんでした。トークンでの利用は続けられます。":err instanceof TypeError?"通信できません。再読込して保存状況を確認してください。":err.message);
     window.scrollTo(0,0);
   } finally {
     busy=false;
     document.querySelectorAll("button").forEach(b=>b.disabled=false);
   }
 }
-async function connect(config,password) {
+async function connect(config,replace=false) {
     const next=github(config);
     const result=await next.read();
-    if(password) localStorage.setItem(key,await seal(config,password));
+    if(replace) localStorage.removeItem(key);
+    connection=config;
     api=next;
     state=result;
     login.reset();
-    login.elements.repo.value=config.repo;
-    login.elements.branch.value=config.branch;
-    login.hidden=false;
+    login.hidden=true;
+    $("#replace").hidden=false;
     $("#unlock").hidden=true;
     $("#logout").hidden=false;
     if(tab==="setup") tab="home";
-    message("");
+    message(replace?"接続しました。次回も使うには「設定」でパスキーを登録できます。":"",true);
     render();
 }
 login.onsubmit=e=>{
   e.preventDefault();
-  const {phrase,...config}=Object.fromEntries(new FormData(login));
-  task(()=>connect(Object.fromEntries(Object.entries(config).map(([k,v])=>[k,v.trim()])),phrase));
+  const token=login.elements.token.value.trim();
+  task(async()=>connect(await discover(token),true));
 };
+$("#replace").onclick=()=>{
+  $("#unlock").hidden=true;
+  $("#replace").hidden=true;
+  login.hidden=false;
+  message("");
+  login.elements.token.focus();
+};
+$("#saveKey").onclick=()=>task(async()=>{
+  localStorage.setItem(key,await seal(connection));
+  render();
+  message("保存しました。次回から端末認証で開けます。",true);
+});
 $("#unlock").onsubmit=e=>{
   e.preventDefault();
   const password=e.target.elements.phrase.value;
@@ -124,6 +137,12 @@ editor.onsubmit=e=>{
 };
 window.addEventListener("storage",e=>{if(e.key===key || !e.key) location.reload()});
 if(localStorage.getItem(key)) {
+  let device=false;
+  try { device=!!JSON.parse(localStorage.getItem(key)).id; } catch {}
+  $("#legacy").hidden=device;
+  $("#unlock").elements.phrase.disabled=device;
+  $("#unlock button").textContent=device?"端末認証で開く":"合言葉で開く";
+  $("#replace").hidden=false;
   login.hidden=true;
   $("#unlock").hidden=false;
   $("#logout").hidden=false;

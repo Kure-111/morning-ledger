@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
 <title>朝の取引ノート</title>
-<script type="module" src="app.mjs"></script>
+<script type="module" src="app.mjs?v=2"></script>
 </head>
 <body>
 <header><div><img src="icon-192.png" width="32" height="32" alt=""><strong>朝の取引ノート</strong><button id="refresh" hidden>↻ 更新</button></div></header>
@@ -22,23 +22,23 @@
 <div class="dawn"><small>MORNING LEDGER</small><h1>朝の取引ノート</h1></div>
 <form id="unlock" method="post" hidden>
 <h2>おかえりなさい</h2>
-<label>端末の合言葉<input type="password" name="phrase" autocomplete="current-password" required></label>
+<label id="legacy" hidden>以前の合言葉<input type="password" name="phrase" autocomplete="current-password" disabled></label>
 <button class="primary">ノートを開く　→</button>
 </form>
 <form id="login" method="post" autocomplete="off">
-<h2>ノートを接続</h2>
-<p>GitHubの非公開リポジトリから記録を読み込みます。</p>
-<div class="fields">
-<label>リポジトリ<input name="repo" placeholder="owner/repo" required autocapitalize="none" spellcheck="false"></label>
-<label>ブランチ<input name="branch" value="main" required autocapitalize="none" spellcheck="false"></label>
-</div>
-<label>GitHub トークン<input type="password" name="token" placeholder="Fine-grained PAT" autocomplete="off" required></label>
-<label>端末の合言葉<input type="password" name="phrase" placeholder="新しく決める（10文字以上）" minlength="10" autocomplete="new-password" required></label>
-<p>合言葉で接続情報を暗号化し、このブラウザに保存します。次回は合言葉だけで開けます。</p>
-<button class="primary">接続して開く　→</button>
+<h2>ノートを開く</h2>
+<p>GitHubで発行したトークンを貼り付けるだけで、接続先を自動で見つけます。</p>
+<label>GitHubトークン<input type="password" name="token" placeholder="ここに貼り付け" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+<button class="primary">ノートを開く　→</button>
+<details><summary>トークンをお持ちでない方</summary>
+<p>① 下のリンクを開き、Only select repositories で非公開のノート用リポジトリだけを選びます。</p>
+<p>② Generate token を押して、表示された文字列をコピーし、上の欄に貼り付けます。</p>
+<a href="https://github.com/settings/personal-access-tokens/new?name=Morning+Ledger&amp;expires_in=30&amp;contents=write&amp;actions=write" target="_blank" rel="noopener noreferrer">GitHubでトークンを発行 ↗</a></details>
 </form>
+<button id="replace" hidden>別のトークンで開く</button>
 <button id="logout" hidden>ログアウト・接続情報を消去</button>
 </section>
+<section id="remember" hidden><b>次回は端末認証で開けます</b><p>この端末のパスキーでトークンを暗号化して保存します。</p><button id="saveKey" class="primary">パスキーを設定</button></section>
 <div id="view"></div>
 </main>
 <nav hidden>

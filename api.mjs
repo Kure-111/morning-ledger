@@ -6,6 +6,18 @@ const files = {
 };
 const conflict = "更新が競合しました。再読込して記録を確認後、必要なら再入力してください。";
 
+export async function discover(token) {
+  if (!/^github_pat_[A-Za-z0-9_]+$/.test(token)) throw Error("github_pat_ で始まるトークンを最後まで貼り付けてください。");
+  const response=await fetch("https://api.github.com/user/repos?visibility=private&per_page=2",{
+    headers:{Authorization:"Bearer "+token},cache:"no-store",credentials:"omit",redirect:"error",referrerPolicy:"no-referrer"
+  });
+  if(!response.ok) throw Error("トークンを確認できません。期限とコピーした内容を確認してください。");
+  const repos=await response.json();
+  if(repos.length!==1 || !repos[0].private || repos[0].id!==1494561004)
+    throw Error("GitHubの「Only select repositories」でノート用の非公開リポジトリ1つだけを選んでください。");
+  return {repo:repos[0].full_name,branch:repos[0].default_branch,token};
+}
+
 export function github({repo, branch, token}) {
   if (!/^[\w-]+\/[\w.-]+$/.test(repo) || !/^[\w./-]+$/.test(branch) ||
       [...repo.split("/"), ...branch.split("/")].some(s => !s || /^\.+$/.test(s)) || !token)

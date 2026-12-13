@@ -71,7 +71,7 @@ function draw(el,r) {
   const last=data.length-1, current=data[last], previous=data[last-1];
   const diff=previous?100*(current[4]/previous[4]-1):null;
   const stop=parseFloat(el.dataset.stop);
-  el.innerHTML=`<div class="row quote">
+  el.innerHTML=`<div class="fullEtf"></div><div class="row quote">
     <div><small class="assetLabel"></small> <strong>${fmt(current[4])}</strong>
       <span class="${diff<0?"down":"up"}">前日比 ${diff>0?"+":""}${fmt(diff)}%</span></div>
     <button type="button" class="expand">⛶ 全画面</button></div>
@@ -86,6 +86,8 @@ function draw(el,r) {
     <div class="hint"><span>横にドラッグで移動 ・ <em>ピンチで拡大縮小 ・ 長押しで価格</em><i>ホイールで拡大縮小 ・ 右軸で縦幅調整</i></span>
     ${vix?"":"<span>赤は陽線 ・ 緑は陰線</span>"}</div>${notice}`;
   const find=s=>el.querySelector(s);
+  find(".fullEtf").textContent="S&P500 ETF　"+document.querySelector(".etfHead strong").textContent+"　"+
+    document.querySelector(".etfTarget").textContent.trim();
   find(".assetLabel").textContent=names[ticker]||ticker;
   const panel=find(".canvas");
   const chart=createChart(panel,{

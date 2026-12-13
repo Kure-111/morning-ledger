@@ -1,8 +1,8 @@
 import {github,discover} from "./api.mjs?v=4";
 import {seal,unlock} from "./vault.mjs?v=2";
 import {stale,update} from "./journal.mjs";
-import {home,assets,n} from "./view.mjs?v=4";
-import {bindCharts,showJob,clearCharts} from "./market.mjs?v=4";
+import {home,assets,n,etfBar} from "./view.mjs?v=5";
+import {bindCharts,showJob,clearCharts} from "./market.mjs?v=5";
 
 const $ = s=>document.querySelector(s);
 const key="morning-journal.connection";
@@ -33,6 +33,7 @@ function render() {
   $("#remember").hidden=tab!=="setup" || !state || !window.PublicKeyCredential || !!JSON.parse(localStorage.getItem(key)||"null")?.id;
   document.querySelectorAll("[data-tab]").forEach(el=>el.classList.toggle("active",el.dataset.tab===tab));
   $("#view").innerHTML=tab==="setup"?"":`${stale(state)?'<p class="alert">記録更新済み。判定・余力・候補は前回分です。再計算後に再読込してください。</p>':""}
+    ${etfBar(state)}
     ${tab==="home"?home(state):assets(state)}
     <section class="recalc"><button class="primary" id="run">今すぐ再計算</button>
     <label><input type="checkbox" id="notify"> Discordにも送る</label></section>`;

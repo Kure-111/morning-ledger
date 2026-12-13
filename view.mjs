@@ -1,5 +1,5 @@
 import {today, snapshot, stale} from "./journal.mjs";
-import {clockPanel,marketPanel,stockPanel} from "./market.mjs?v=4";
+import {clockPanel,marketPanel,stockPanel} from "./market.mjs?v=5";
 
 export const esc = v => String(v ?? "—").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
 export const n = x => Number.isFinite(x) ? x.toLocaleString("ja-JP",{maximumFractionDigits:2}) : "—";
@@ -25,6 +25,18 @@ function plan(c,i,r,a) {
     SL幅 ${n(c.sl_dist)}（${n(c.sl_pct)}%） ｜ 残玉SL ${n(c.rem_sl_price)}<br>
     RVOL ${n(c.rvol)} ｜ ATR ${n(c.atr_pct)}%</p></details>
   </article>`;
+}
+
+export function etfBar(state) {
+  const {step2:e,market:m}=state.report;
+  const label=e.on?"ON ・ 保有":"OFF ・ 現金退避";
+  return `<section class="etfBar" aria-label="S&P500 ETF（代用キャッシュパーク）">
+    <div class="etfHead"><b>S&amp;P500 ETF</b> <span>代用キャッシュパーク</span>
+    <strong class="${e.on?"invested":"cash"}">${label}</strong></div>
+    <div class="etfTarget">${stale(state)?"前回の":""}目標保有額 <b>¥${n(e.target)}</b>（総資産の${n(m.park_weight*100)}%）</div>
+    <div class="etfBasis">${esc(e.date?.slice(5).replace("-","/"))} 終値 <b>${n(e.close)}</b>
+    ${e.above_200?"＞":"≤"} 200日線 <b>${n(e.ma200)}</b></div>
+  </section>`;
 }
 
 export function home(state) {
@@ -65,8 +77,9 @@ export function home(state) {
       ${stockPanel(p.ticker,p.sl_price_tick,r)}
       <div class="row">${(x?.partial_allowed??p.partial_allowed)&&!p.tp1_filled?action("partial",i,"半分利確済みにする"):""}
       ${action("sell",i,p.side==="SHORT"?"買戻し完了":"売却完了","loss")}</div></article>`).join("")||"<p>アクションなし・保有なし</p>"}
-    <details id="etf"><summary><small>02</small> 米国株ETF　${e.on?"ON":"OFF"}　¥${n(e.target)}</summary>
-    <p>S&P500 ${n(e.close)} ｜ 200日線 ${n(e.ma200)}（${e.above_200?"上":"以下"}）<br>${esc(e.date)} 時点</p></details>
+    <section id="etf"><b><small>02</small> S&amp;P500 ETF（代用キャッシュパーク）</b>
+    <p>${esc(r.todos[1].summary)}</p>
+    <div class="basis">${esc(e.date)} 時点 ・ 代用掛目 ${n(m.park_collat_haircut*100)}%</div></section>
     <h2 id="plans"><small>03</small> 新規候補　${orders.length}件</h2>
     ${m.side==="LONG"?'<p>8:53〜8:57 に気配を確認。前日終値以下では寄指を出さないでください。</p>':""}
     ${group(true).join("")||`<p>${m.mode==="PAUSE"?"今回は新しい売買を見送ります。保有株の確認は続けてください。":esc(r.todos[2].summary)}</p>`}

@@ -212,3 +212,25 @@ svg{width:100%;display:block}
 .canvas table{margin:0;border-collapse:separate}
 .canvas td{padding:0;border:0;background:transparent}
 .canvas td:last-child{padding:0;color:inherit;background:transparent}
+.etfBar{position:sticky;top:0;z-index:1;display:grid;gap:3px;background:#fffefa;border-radius:14px;padding:10px 13px;margin:0 0 13px;box-shadow:0 3px 10px #3f2c1510;font-size:13px}
+.etfHead{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.etfHead b{font-size:15px}
+.etfHead span,.etfBasis{font-size:12px;color:var(--muted)}
+.etfHead strong{margin-left:auto;font-size:12px;border-radius:7px;padding:3px 7px;white-space:nowrap}
+.invested{color:var(--teal);background:#e0f4ea}
+.cash{color:#86431f;background:#ffecd5}
+.etfTarget b{font-size:17px}
+.etfBasis b{color:var(--ink)}
+#etf p{margin-top:10px}
+html{scroll-padding-top:126px}
+@media(max-width:410px){.etfBar{padding:9px}.etfHead{gap:4px}.etfHead span{font-size:11px}.etfHead strong{font-size:11px;padding:3px 5px}}
+@media(min-width:940px){
+ .etfBar{top:79px;display:flex;gap:12px;align-items:center;justify-content:space-between;padding:13px 16px;flex-wrap:wrap}
+ .etfHead strong{margin-left:5px}
+ .etfBasis{font-size:13px}
+ html{scroll-padding-top:170px}
+ .dashboard aside{top:159px}
+}
+.fullEtf{display:none}
+.expanded .fullEtf{display:block;font-size:12px;color:var(--muted);grid-column:1/-1}
+@media(orientation:landscape) and (max-height:550px){.expanded{grid-template-rows:auto auto auto 1fr}.expanded .lines{grid-row:3}}

@@ -1,5 +1,5 @@
 import {today, snapshot, stale} from "./journal.mjs";
-import {clockPanel,marketPanel,stockPanel} from "./market.mjs?v=3";
+import {clockPanel,marketPanel,stockPanel} from "./market.mjs?v=4";
 
 export const esc = v => String(v ?? "—").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
 export const n = x => Number.isFinite(x) ? x.toLocaleString("ja-JP",{maximumFractionDigits:2}) : "—";
@@ -49,7 +49,9 @@ export function home(state) {
     <a href="#plans">おすすめ<strong>${group(true).length} 件</strong></a></div></section>
     ${clockPanel(r)}
     <section class="reason"><small>${m.mode==="PAUSE"?"新規売買を休止する理由":"今回の判定"}</small>
-    <h3>${esc(m.macro6_ja)}</h3><p>${esc(r.explanation||m.mode_label)}</p>
+    <h3>${esc(r.decision?.title||m.macro6_ja)}</h3><p>${esc(r.explanation||m.mode_label)}</p>
+    ${r.decision?.facts?.length?`<div class="facts">${r.decision.facts.map(f=>`<div>${esc(f.label)}<b>${n(f.value)}</b></div>`).join("")}</div>`:""}
+    ${r.decision?.next_check?`<div class="nextCheck"><b>${m.mode==="PAUSE"?"いつ再開できる？":"次の確認"}</b><p>${esc(r.decision.next_check)}</p></div>`:""}
     <div class="basis">国内終値 ${esc(r.signal_date)}<br>S&amp;P500 ${esc(e.date)} ・ VIX ${esc(m.vix_date)}</div>
     </section></aside>
     <div class="work">${marketPanel(r)}
@@ -67,13 +69,13 @@ export function home(state) {
     <p>S&P500 ${n(e.close)} ｜ 200日線 ${n(e.ma200)}（${e.above_200?"上":"以下"}）<br>${esc(e.date)} 時点</p></details>
     <h2 id="plans"><small>03</small> 新規候補　${orders.length}件</h2>
     ${m.side==="LONG"?'<p>8:53〜8:57 に気配を確認。前日終値以下では寄指を出さないでください。</p>':""}
-    ${group(true).join("")||`<p>${esc(r.todos[2].summary)}</p>`}
+    ${group(true).join("")||`<p>${m.mode==="PAUSE"?"今回は新しい売買を見送ります。保有株の確認は続けてください。":esc(r.todos[2].summary)}</p>`}
     ${other.length?`<details><summary>その他の上位候補　${other.length}件</summary>${other.join("")}</details>`:""}
     <section><b><small>04</small> 大引け確認</b>
     ${r.step4.map(p=>`<p>${esc(p.ticker)} ${esc(p.name)} ｜ 大失敗ライン ${n(p.d0_line)} ｜ 終値 ${n(p.close)}</p>`).join("")||"<p>確定した当日分なし</p>"}
     <p>${esc(r.todos[3].summary)}</p></section>
     <details><summary>判定の詳細・更新時刻</summary>
-      <p>${esc(r.generated_at)}<br>${esc(m.macro6)} ｜ VIX ${esc(m.vix_date)}</p>
+      <p>${esc(r.generated_at)}<br>${esc(m.macro6_ja)}<br>${esc(m.macro6)} ｜ VIX ${esc(m.vix_date)}</p>
       ${r.todos.map(t=>`<h3>${esc(t.title)}</h3><p>${esc(t.summary)}</p>${t.details.map(line=>`<p>${esc(line)}</p>`).join("")}`).join("")}
     </details></div></div>`;
 }

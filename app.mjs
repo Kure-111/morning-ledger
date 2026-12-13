@@ -1,8 +1,8 @@
-import {github,discover} from "./api.mjs?v=3";
+import {github,discover} from "./api.mjs?v=4";
 import {seal,unlock} from "./vault.mjs?v=2";
 import {stale,update} from "./journal.mjs";
-import {home,assets,n} from "./view.mjs?v=3";
-import {bindCharts,showJob} from "./market.mjs?v=3";
+import {home,assets,n} from "./view.mjs?v=4";
+import {bindCharts,showJob,clearCharts} from "./market.mjs?v=4";
 
 const $ = s=>document.querySelector(s);
 const key="morning-journal.connection";
@@ -26,6 +26,7 @@ function message(text,ok=false) {
   $("#status").className=ok?"ok":"";
 }
 function render() {
+  clearCharts();
   document.body.classList.toggle("connected",Boolean(state));
   $("nav").hidden=$("#refresh").hidden=!state;
   $("#settings").hidden=tab!=="setup";

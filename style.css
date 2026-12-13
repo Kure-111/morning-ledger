@@ -158,3 +158,57 @@ svg{width:100%;display:block}
   .recalc button{flex:1}
 }
 @media(min-width:940px) and (max-height:770px){.dashboard aside{position:static}}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.facts div{font-size:12px;color:var(--muted);border-left:3px solid #322622;padding-left:8px}
+.facts b{display:block;font-size:17px;color:var(--ink)}
+.facts div:nth-child(2){border-color:#bd4809}
+.facts div:nth-child(3){border-color:#3d65b6}
+.facts div:nth-child(4){border-color:#8650a1}
+.nextCheck{background:#f6f1e7;padding:10px 12px;border-radius:10px;margin:12px 0;font-size:14px}
+.nextCheck p{margin:3px 0}
+.canvas{height:clamp(265px,40vh,480px);min-width:0;position:relative}
+.canvas svg{width:auto;display:inline}
+.canvas:focus-visible{outline:2px solid var(--orange)}
+.tools{margin-bottom:8px;gap:4px}
+.tools .switch button,.scale button,.lines button,.expand{font-size:13px;padding:4px 8px;min-height:40px;white-space:nowrap;border-radius:9px}
+.scale,.lines{display:flex;gap:4px;align-items:center}
+.scale button{font-size:18px;min-width:37px}
+.scale button:last-child{font-size:13px}
+.prices output{margin:9px 0 5px;display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;font-size:12px;min-height:22px}
+.prices output b{font-size:13px}
+.prices .averages{margin:0 0 3px;gap:6px}
+.prices .quote{margin:8px 0}
+.lines{font-size:13px;flex-wrap:wrap}
+.lines button{color:#bd4809}
+.lines button:nth-child(2){color:#3d65b6}
+.lines button:nth-child(3){color:#8650a1}
+.lines [aria-pressed=false]{text-decoration:line-through;color:var(--muted)}
+.extent,.hint,.credit{font-size:11px;color:var(--muted);margin:7px 0;display:block}
+.credit{font-size:10px;line-height:1.4;text-decoration:none}
+.hint span{display:block}
+.hint em,.hint i{font-style:normal}
+.hint i{display:none}
+@media(pointer:fine){.hint i{display:inline}.hint em{display:none}}
+.chart-open{overflow:hidden}
+.chart-open nav,.chart-open header{visibility:hidden}
+.expanded{position:fixed;inset:0;z-index:50;background:#fffefa;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+.expanded .canvas{flex:1 0 210px;height:auto}
+.expanded .hint{display:none}
+@media(orientation:landscape) and (max-height:550px){
+ .expanded{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto 1fr;gap:3px 12px}
+ .expanded .canvas{grid-column:1/-1;min-height:180px;height:100%}
+ .expanded .extent,.expanded .credit{display:none}
+ .expanded .quote,.expanded .tools,.expanded output{margin:0}
+ .expanded .quote strong{font-size:17px}
+ .expanded .quote span{display:inline}
+ .expanded .lines{grid-row:2;grid-column:2}
+ .expanded .lines button{min-height:30px}
+}
+@media(min-width:940px) and (max-height:1040px){.dashboard aside{position:static}}
+@media(max-width:380px){.markets{padding:10px}.tools .switch button{padding:4px 6px}.prices .quote strong{font-size:20px}}
+.prices .expand{flex:none}
+.expanded>*{flex-shrink:0}
+.expanded .canvas{flex:1 1 0;min-height:190px;overflow:hidden}
+.canvas table{margin:0;border-collapse:separate}
+.canvas td{padding:0;border:0;background:transparent}
+.canvas td:last-child{padding:0;color:inherit;background:transparent}

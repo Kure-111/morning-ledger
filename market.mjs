@@ -1,3 +1,4 @@
+import {createChart,CandlestickSeries,LineSeries,CrosshairMode,ColorType,LineStyle} from "./lightweight-charts-5.4.0.mjs";
 const names={sp:"S&P500",nk:"日経平均",vix:"VIX"};
 const fmt=v=>Number.isFinite(v)?v.toLocaleString("ja-JP",{maximumFractionDigits:2}):"—";
 const shortDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)?s.slice(5).replace("-","/"):"—";
@@ -8,7 +9,7 @@ const buttons=(options,value,attr)=>options.map(([k,v])=>
 
 export function nextSchedule(now=new Date()) {
   const date=new Date(now);
-  date.setUTCHours(8,15,0,0);
+  date.setUTCHours(7,0,0,0);
   if(date<=now) date.setUTCDate(date.getUTCDate()+1);
   while([0,6].includes(date.getUTCDay())) date.setUTCDate(date.getUTCDate()+1);
   return date;
@@ -16,7 +17,7 @@ export function nextSchedule(now=new Date()) {
 const stamp=date=>new Intl.DateTimeFormat("ja-JP",{timeZone:"Asia/Tokyo",month:"numeric",day:"numeric",weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(date);
 export function clockPanel(r) {
   return `<section class="clock">
-    <div class="row"><small>自動計算　平日 17:15（日本時間）</small><span id="jobState" role="status"></span></div>
+    <div class="row"><small>自動計算　平日 16:00（日本時間）</small><span id="jobState" role="status"></span></div>
     <div class="timings"><div>次回の開始予定<b id="nextTime">${stamp(nextSchedule())}</b></div>
     <div>表示中の計算結果<b>${stamp(new Date(r.generated_at))}</b></div></div>
     <p id="jobNote">開始時刻は混雑で遅れる場合があります。</p>
@@ -38,92 +39,171 @@ export function showJob(job,report) {
     `${job.event==="schedule"?"自動":"手動"}実行 ・ ${stamp(new Date(job.updated_at))} 完了。次回の開始は前後する場合があります。`;
 }
 
-function plot(rows,period,vix,stop) {
-  const data=valid(rows).slice(-period);
-  if(!data.length) return "<p>この期間のデータはありません。</p>";
-  const current=data.at(-1),change=current[4]-data[0][4];
-  const values=data.flatMap(row=>row.slice(1).filter(Number.isFinite));
-  const low=Math.min(...values), high=Math.max(...values), margin=(high-low)*.07 || 1;
-  const min=low-margin,max=high+margin;
-  const width=406, dx=width/data.length;
-  const x=i=>5+(i+.5)*dx, y=v=>10+190*(max-v)/(max-min);
-  const points=index=>data.map((row,i)=>Number.isFinite(row[index])?
-    `${i && Number.isFinite(data[i-1][index])?"L":"M"}${x(i).toFixed(2)},${y(row[index]).toFixed(2)}`:"").join("");
-  const line=(index,color,w)=>`<path d="${points(index)}" stroke="${color}" fill="none" stroke-width="${w}" stroke-linejoin="round"/>`;
-  const grid=Array.from({length:5},(_,i)=>{
-    const v=max-(max-min)*i/4;
-    return `<path d="M4 ${y(v)}H412" stroke="#e8e3da"/><text x="480" y="${y(v)+4}" text-anchor="end">${fmt(Math.round(v*10)/10)}</text>`;
-  }).join("");
-  const candles=data.map(([,o,h,l,c],i)=>{
-    if(![o,h,l,c].every(Number.isFinite)) return "";
-    const color=c>=o?"#b8422b":"#007766",w=Math.max(1,dx*.65);
-    return `<path d="M${x(i)} ${y(h)}V${y(l)}" stroke="${color}" stroke-width="1.2"/><rect x="${x(i)-w/2}" y="${y(Math.max(o,c))}" width="${w}" height="${Math.max(1,Math.abs(y(c)-y(o)))}" fill="${color}"/>`;
-  }).join("");
-  const visibleStop=Number.isFinite(stop)&&stop>=min&&stop<=max;
-  return `<div class="row quote"><div><strong>${fmt(current[4])}</strong> <span class="${change<0?"down":"up"}">${change>=0?"+":""}${fmt(change/data[0][4]*100)}%（期間）</span></div>
-    <div class="switch">${buttons([20,60,120].map(d=>[d,d+"日"]),period,"period")}</div></div>
-    <svg class="plot" viewBox="0 0 486 227" role="img" aria-label="${vix?"VIX終値":"日足と移動平均線"}・${data.length}営業日">
-    ${grid}${vix?line(4,"#a24417",2.4):candles+colors.map((c,i)=>line(i+5,c,1.9)).join("")}
-    ${visibleStop?`<path d="M5 ${y(stop)}H411" stroke="#b21d29" stroke-dasharray="5 3"/>`:""}
-    <line class="cursor" x1="${x(data.length-1)}" x2="${x(data.length-1)}" y1="8" y2="201" stroke="#32251f" stroke-dasharray="2 3"/>
-    ${[0,.5,1].map(f=>`<text x="${5+width*f}" y="220" text-anchor="${f===0?"start":f===1?"end":"middle"}">${shortDate(data[Math.round((data.length-1)*f)][0])}</text>`).join("")}
-    </svg>
-    <input class="scrub" type="range" aria-label="表示する営業日" min="0" max="${data.length-1}" value="${data.length-1}">
-    <output>${details(current,vix)}</output>
-    ${vix?"":`<div class="key">赤は陽線 ・ 緑は陰線${visibleStop?" ・ 破線はSL "+fmt(stop):""}</div>`}`;
-}
-
-function details([date,o,h,l,c,a,b,d],vix) {
-  return `<b>${shortDate(date)}　終値 ${fmt(c)}</b>${vix?"":`<div>始 ${fmt(o)}　高 ${fmt(h)}　安 ${fmt(l)}</div>
-    <div class="averages"><span>5日 ${fmt(a)}</span><span>20日 ${fmt(b)}</span><span>200日 ${fmt(d)}</span></div>`}`;
-}
+const notice=`<a class="credit" href="https://www.tradingview.com/" rel="noopener noreferrer" target="_blank">TradingView Lightweight Charts™<br>Copyright (с) 2025 TradingView, Inc. https://www.tradingview.com/</a>`;
+const active=new Map();
 
 export function marketPanel(r) {
   if(!r.charts) return "<p>再計算後にチャートが表示されます。</p>";
   return `<section class="markets"><div class="row"><h3>相場チャート</h3><small>日足</small></div>
     <div class="switch indexTabs">${buttons(Object.entries(names),"sp","index")}</div>
-    <div class="prices" data-index-key="sp" data-days="60">${plot(r.charts.sp,60,false)}</div></section>`;
+    <div class="prices" data-index-key="sp"></div></section>`;
 }
 export function stockPanel(ticker,stop,r) {
   if(!r.charts?.[ticker]?.length || !/^[\w.-]+$/.test(ticker)) return "";
   return `<details class="stock"><summary>日足チャートを見る</summary>
-    <div class="prices" data-index-key="${ticker}" data-days="60" data-stop="${Number.isFinite(stop)?stop:""}"></div></details>`;
+    <div class="prices" data-index-key="${ticker}" data-stop="${Number.isFinite(stop)?stop:""}"></div></details>`;
+}
+
+function remove(el) {
+  active.get(el)?.();
+  active.delete(el);
+}
+export function clearCharts() {
+  for(const el of active.keys()) remove(el);
+  document.body.classList.remove("chart-open");
+}
+
+function draw(el,r) {
+  remove(el);
+  const ticker=el.dataset.indexKey, vix=ticker==="vix";
+  const data=valid(r.charts[ticker]).filter(row=>/^\d{4}-\d{2}-\d{2}$/.test(row[0]) && (vix||row.slice(1,4).every(Number.isFinite)));
+  if(!data.length) {el.textContent="データがありません。";return;}
+  const last=data.length-1, current=data[last], previous=data[last-1];
+  const diff=previous?100*(current[4]/previous[4]-1):null;
+  const stop=parseFloat(el.dataset.stop);
+  el.innerHTML=`<div class="row quote">
+    <div><small class="assetLabel"></small> <strong>${fmt(current[4])}</strong>
+      <span class="${diff<0?"down":"up"}">前日比 ${diff>0?"+":""}${fmt(diff)}%</span></div>
+    <button type="button" class="expand">⛶ 全画面</button></div>
+    <div class="row tools"><div class="switch">${buttons([20,60,120].map(d=>[d,d+"日"]),60,"period")}</div>
+      <div class="scale"><button data-zoom="out" aria-label="縮小">−</button><button data-zoom="in" aria-label="拡大">＋</button><button data-zoom="reset">最新</button></div>
+    </div>
+    <output></output>
+    <div class="canvas" tabindex="0" aria-label="日足チャート。左右矢印で日付を移動"></div>
+    <div class="extent"></div>
+    <div class="lines">${vix?"":colors.map((_,i)=>`<button data-ma="${i}" aria-pressed="true">${[5,20,200][i]}日線</button>`).join("")}
+    ${Number.isFinite(stop)?`<b class="loss">SL ${fmt(stop)}</b>`:""}</div>
+    <div class="hint"><span>横にドラッグで移動 ・ <em>ピンチで拡大縮小 ・ 長押しで価格</em><i>ホイールで拡大縮小 ・ 右軸で縦幅調整</i></span>
+    ${vix?"":"<span>赤は陽線 ・ 緑は陰線</span>"}</div>${notice}`;
+  const find=s=>el.querySelector(s);
+  find(".assetLabel").textContent=names[ticker]||ticker;
+  const panel=find(".canvas");
+  const chart=createChart(panel,{
+    autoSize:true,
+    layout:{background:{type:ColorType.Solid,color:"#fffefa"},textColor:"#62594d",fontSize:11,attributionLogo:true},
+    grid:{vertLines:{color:"#f2efe8"},horzLines:{color:"#ebe6dc"}},
+    rightPriceScale:{borderVisible:false,scaleMargins:{top:.09,bottom:.09}},
+    localization:{locale:"ja-JP",dateFormat:"yyyy/MM/dd"},
+    timeScale:{borderColor:"#dfd9cd",fixLeftEdge:true,fixRightEdge:true,minBarSpacing:1.3,
+      lockVisibleTimeRangeOnResize:true,rightOffset:0},
+    crosshair:{mode:CrosshairMode.Normal},
+    handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},
+    handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true,axisDoubleClickReset:true},
+    kineticScroll:{touch:true,mouse:false}
+  });
+  const main=vix?chart.addSeries(LineSeries,{color:"#a24417",lineWidth:2}):
+    chart.addSeries(CandlestickSeries,{upColor:"#c0442f",downColor:"#007766",borderVisible:false,
+      wickUpColor:"#b43724",wickDownColor:"#006651"});
+  main.setData(data.map(([time,open,high,low,close])=>vix?{time,value:close}:{time,open,high,low,close}));
+  const averages=vix?[]:colors.map((color,i)=>{
+    const line=chart.addSeries(LineSeries,{color,lineWidth:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+    line.setData(data.filter(row=>Number.isFinite(row[5+i])).map(row=>({time:row[0],value:row[5+i]})));
+    return line;
+  });
+  if(Number.isFinite(stop)) main.createPriceLine({price:stop,color:"#a72029",lineWidth:1,lineStyle:LineStyle.Dashed,title:"SL"});
+  const axis=chart.timeScale();
+  let selected=last,period=Number(el.dataset.days)||60;
+  function inspect(i) {
+    selected=Math.max(0,Math.min(last,i));
+    const [day,o,h,l,c,a,b,d]=data[selected];
+    find("output").innerHTML=`<b>${day.slice(2).replaceAll("-","/")}　終 ${fmt(c)}</b>${vix?"":`<span>始 ${fmt(o)}　高 ${fmt(h)}　安 ${fmt(l)}</span>
+      <div class="averages"><span>5日 ${fmt(a)}</span><span>20日 ${fmt(b)}</span><span>200日 ${fmt(d)}</span></div>`}`;
+  }
+  chart.subscribeCrosshairMove(e=>{
+    const i=e.logical==null?last:Math.round(e.logical);
+    if(i!==selected) inspect(i);
+  });
+  function range(from,to) {
+    const width=Math.min(last,Math.max(5,to-from));
+    const left=Math.max(0,Math.min(last-width,from));
+    if(last) axis.setVisibleLogicalRange({from:left,to:left+width});
+    else axis.fitContent();
+  }
+  function reset() {
+    chart.priceScale("right").setAutoScale(true);
+    range(last-period+1,last);
+    chart.clearCrosshairPosition();
+    inspect(last);
+  }
+  axis.subscribeVisibleLogicalRangeChange(bounds=>{
+    if(!bounds) return;
+    const start=Math.min(last,Math.max(0,Math.ceil(bounds.from-.01)));
+    const end=Math.max(0,Math.min(last,Math.floor(bounds.to+.01)));
+    const count=end-start+1;
+    find(".extent").textContent=`${data[start][0]} 〜 ${data[end][0]}　${count}営業日`;
+    el.querySelectorAll("[data-period]").forEach(b=>b.setAttribute("aria-pressed",String(end===last&&Number(b.dataset.period)===count)));
+  });
+  el.querySelectorAll("[data-period]").forEach(btn=>btn.onclick=()=>{
+    period=Number(btn.dataset.period);
+    el.dataset.days=period;
+    reset();
+  });
+  el.querySelectorAll("[data-zoom]").forEach(btn=>btn.onclick=()=>{
+    const action=btn.dataset.zoom, bounds=axis.getVisibleLogicalRange();
+    if(action==="reset"||!bounds) return reset();
+    const center=(bounds.from+bounds.to)/2,delta=(bounds.to-bounds.from)*(action==="in"?.33:.75);
+    range(center-delta,center+delta);
+  });
+  el.querySelectorAll("[data-ma]").forEach(btn=>btn.onclick=()=>{
+    const visible=btn.getAttribute("aria-pressed")!=="true";
+    averages[Number(btn.dataset.ma)].applyOptions({visible});
+    btn.setAttribute("aria-pressed",String(visible));
+  });
+  panel.onkeydown=e=>{
+    if(!["ArrowLeft","ArrowRight"].includes(e.key)) return;
+    e.preventDefault();
+    const i=Math.max(0,Math.min(last,selected+(e.key==="ArrowLeft"?-1:1)));
+    const bounds=axis.getVisibleLogicalRange();
+    if(bounds && (i<bounds.from||i>bounds.to)) {
+      const width=bounds.to-bounds.from;
+      range(i-width/2,i+width/2);
+    }
+    chart.setCrosshairPosition(data[i][4],data[i][0],main);
+    inspect(i);
+  };
+  const expand=find(".expand");
+  function toggle() {
+    const on=el.classList.toggle("expanded");
+    document.body.classList.toggle("chart-open",on);
+    expand.textContent=on?"× 閉じる":"⛶ 全画面";
+    expand.setAttribute("aria-expanded",String(on));
+    expand.focus({preventScroll:true});
+  }
+  expand.onclick=toggle;
+  const escape=e=>{if(e.key==="Escape"&&el.classList.contains("expanded"))toggle()};
+  document.addEventListener("keydown",escape);
+  active.set(el,()=>{
+    document.removeEventListener("keydown",escape);
+    if(el.classList.contains("expanded")) toggle();
+    chart.remove();
+    el.replaceChildren();
+  });
+  reset();
 }
 
 export function bindCharts(r) {
-  function draw(el) {
-    const key=el.dataset.indexKey;
-    el.innerHTML=plot(r.charts[key],Number(el.dataset.days),key==="vix",parseFloat(el.dataset.stop));
-  }
+  const market=document.querySelector(".markets .prices");
+  if(market) draw(market,r);
   document.querySelectorAll(".stock").forEach(d=>d.ontoggle=()=>{
-    if(d.open&&!d.querySelector("svg")) draw(d.querySelector(".prices"));
+    if(!d.isConnected) return;
+    const el=d.querySelector(".prices");
+    if(d.open) draw(el,r);
+    else remove(el);
   });
   document.querySelectorAll(".indexTabs button").forEach(b=>b.onclick=()=>{
-    const panel=b.closest(".markets"), el=panel.querySelector(".prices");
-    panel.querySelectorAll(".indexTabs button").forEach(t=>t.setAttribute("aria-pressed",String(t===b)));
-    el.dataset.indexKey=b.dataset.index;
-    draw(el);
-  });
-  document.querySelectorAll(".prices").forEach(el=>{
-    el.onclick=e=>{
-      const period=e.target.dataset.period;
-      if(period){ el.dataset.days=period; draw(el); }
-    };
-    function inspect(i) {
-      const key=el.dataset.indexKey, data=valid(r.charts[key]).slice(-Number(el.dataset.days));
-      const index=Math.min(data.length-1,Math.max(0,i));
-      const marker=el.querySelector(".cursor"), x=5+(index+.5)*406/data.length;
-      marker.setAttribute("x1",x);
-      marker.setAttribute("x2",x);
-      el.querySelector("output").innerHTML=details(data[index],key==="vix");
-      el.querySelector(".scrub").value=index;
-    }
-    el.oninput=e=>inspect(Number(e.target.value));
-    el.onpointermove=el.onpointerdown=e=>{
-      const svg=e.target.closest(".plot");
-      if(!svg) return;
-      const box=svg.getBoundingClientRect();
-      inspect(Math.floor(((e.clientX-box.left)*486/box.width-5)/406*(1+Number(el.querySelector(".scrub").max))));
-    };
+    if(market.dataset.indexKey===b.dataset.index) return;
+    document.querySelectorAll(".indexTabs button").forEach(t=>t.setAttribute("aria-pressed",String(t===b)));
+    market.dataset.indexKey=b.dataset.index;
+    draw(market,r);
   });
 }

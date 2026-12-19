@@ -124,6 +124,9 @@ dd{font-size:18px;font-weight:700;letter-spacing:-.02em}
 .tier b{font-size:15px}
 .tier[aria-pressed=true],.tier[aria-pressed=true] strong{background:#075c54;color:white}
 .fill{margin:14px 0 0}
+.capture{margin-top:9px}
+.capture button{color:var(--sea);background:#f2f7f6;font-size:14px}
+.comparison{border-top:3px solid var(--sea)}
 .targets{margin-top:12px;display:flex;gap:4px 12px;font-size:13px;flex-wrap:wrap;color:var(--muted)}
 .targets b{color:var(--ink)}
 .urgent{border:1px solid #f4bcc5;border-top:4px solid var(--red)}

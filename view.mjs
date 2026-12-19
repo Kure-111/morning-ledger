@@ -33,6 +33,7 @@ function plan(c,i,r,a) {
       <div><span>気配（円）</span><span>株数</span><span>寄指上限</span></div>
       ${c.limit_tiers.map(t=>`<button type="button" class="tier" aria-pressed="false"><span>${n(t.lo)}〜${n(t.hi)}</span><b>${n(t.shares)}株</b><strong>${n(t.p_max)}円</strong></button>`).join("")}</div>`:`<p>${esc(c.limit_guide_short)}</p>`}
     ${eligible?action("buy",i,long?"買った登録":"空売り登録","primary fill"):""}
+    ${eligible?`<div class="ops capture">${action("quote",i,"気配を記録")}${action("miss",i,"未約定を記録")}</div>`:""}
     <div class="targets"><span>想定寄値 <b>${n(c.est_open)}円</b> × ${n(c.shares)}株</span>${c.d0_line!=null?`<span>大失敗ライン <b>${n(c.d0_line)}円</b></span>`:""}</div>
     <p class="meta">${esc(c.tp1_note)}${c.tp_price!=null?`<br>TP目安 ${n(c.tp_price)}円 × ${n(c.tp_shares)}株`:""}</p>
     ${stockPanel(c.ticker,c.sl_price_tick,r)}
@@ -190,6 +191,18 @@ export function bindGraphs(h) {
   }
   select(last);
 }
+function comparison({forward:f,executions:log}) {
+  return `<section class="comparison"><div class="row"><h3>仮想運用の比較</h3><small>${n(f.days)}日分</small></div>
+    <p>各 ¥${n(f.initial)} から開始 ・ 税引前<br>${f.days?date(f.signal)+" 終値時点":date(f.start)+" 以降の初回集計待ち"}</p>
+    ${f.books.map(b=>`<div class="trade"><div class="row"><b>${esc(b.label)}</b><b>¥${n(b.equity)}　${signed(b.pct)}%</b></div>
+    <p>最大DD ${n(b.dd)}% ・ 新規 ${n(b.fills)}件 ・ 決済 ${n(b.closed)}件<br>未成立 ${n(b.missed)}件 ・ 次回予定 ${n(b.orders)}件</p></div>`).join("")}
+    <p class="meta">日足による試算です。実際の資産には加算されません。</p></section>
+    <details class="executions"><summary>気配・未約定・約定の記録　${log.length}件</summary>
+    <p>プラスは不利な価格差、マイナスは有利な価格差です。気配未入力の約定は比較対象外です。</p>
+    ${[...log].reverse().map(e=>`<div class="trade"><b>${esc(e.name)}　${esc(e.type)}</b>
+      <p>${esc(e.at)} ・ ${esc(e.ticker)}<br>気配 ${n(e.quote)}円　約定 ${n(e.price)}円　${n(e.qty)}株</p>
+      ${e.slipPct==null?"":`気配との差 ${signed(e.slipPct)}%（${signed(e.cost)}円）`}</div>`).join("")}</details>`;
+}
 export function assets(state) {
   const {history:h,trades:t,report:r}=state,a=snapshot(state),b=r.assets;
   const total=t.reduce((s,p)=>s+p.realized_pnl,0), wins=t.filter(p=>p.realized_pnl>0).length;
@@ -203,7 +216,7 @@ export function assets(state) {
     <dl>${metric("信用余力","¥"+n(b.remaining_power))}${metric("DDブレーキ","×"+n(b.brake_multiplier),b.brake_multiplier<1?"skip":"")}
     ${metric("実効リスク",n(b.effective_risk_pct)+"%")}${metric("保有評価額","¥"+n(b.holdings_value))}</dl>
     <p class="meta">入出金累計 ¥${n(a.cumulative_cashflow)} ・ 保有 ${a.holding_count}銘柄</p></section>
-    </aside><div class="work">
+    ${comparison(state)}</aside><div class="work">
     <section class="growth"><div class="row"><h3>資産推移</h3><div class="switch">${[30,90,0].map(d=>`<button data-span="${d}" aria-pressed="${d===0}">${d?d+"日":"全期間"}</button>`).join("")}</div></div>
     <div id="graphs">${graphs(h)}</div></section>
     <details><summary>日別の記録　${h.length}日</summary>${[...h].reverse().map(p=>`<p>${date(p.date)}　${esc(p.mode)} ｜ VIX ${n(p.vix)}<br>¥${n(p.equity)} ｜ Peak ${n(p.peak)} ｜ DD ${n(p.dd_pct)}%<br>純損益 ${n(p.net_profit)}円 (${n(p.return_pct)}%) ｜ 入出金累計 ${n(p.cumulative_cashflow)}円 ｜ 保有 ${n(p.holding_count)}件</p>`).join("")}</details>

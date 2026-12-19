@@ -1,7 +1,7 @@
-import {github,discover} from "./api.mjs?v=7";
+import {github,discover} from "./api.mjs?v=8";
 import {seal,unlock} from "./vault.mjs?v=2";
 import {stale,update,today} from "./journal.mjs";
-import {home,assets,n,etfBar,graphs,bindGraphs,otherPlans} from "./view.mjs?v=7";
+import {home,assets,n,etfBar,graphs,bindGraphs,otherPlans} from "./view.mjs?v=8";
 import {bindCharts,showJob,clearCharts} from "./market.mjs?v=7";
 
 const $ = s=>document.querySelector(s);
@@ -197,13 +197,20 @@ document.addEventListener("click",e=>{
     },"再計算を依頼中…");
   }
   if(!op) return;
-  pending={op,i:Number(i)};
-  const p=op==="buy"?state.report.step3[i]:["sell","partial"].includes(op)?state.account.positions[i]:null;
+  const watch=["quote","miss"].includes(op);
+  const entry=watch||op==="buy";
+  const p=entry?state.report.step3[i]:["sell","partial"].includes(op)?state.account.positions[i]:null;
+  pending={op,i:Number(i),watch,entry,p};
   editor.reset();
   $("#editTitle").textContent=btn.textContent;
-  $("#editor p").textContent=p?p.ticker+" "+p.name+(op==="buy"?" ・ SL "+n(p.sl_price_tick):" ・ 保有 "+n(p.shares)+"株（残高は別途更新）"):"現在 ¥"+n(state.account.equity);
-  $("#priceLabel span").textContent=p?"実際の約定価格（円）":op==="balance"?"更新後の総資産（円）":btn.textContent+"額（円）";
-  $("#qtyLabel").hidden=!["buy","partial"].includes(op);
+  $("#editor p").textContent=p?p.ticker+" "+p.name+(entry?" ・ SL "+n(p.sl_price_tick):" ・ 保有 "+n(p.shares)+"株（残高は別途更新）"):"現在 ¥"+n(state.account.equity);
+  $("#priceLabel span").textContent=watch?"気配値（円）":p?"実際の約定価格（円）":op==="balance"?"更新後の総資産（円）":btn.textContent+"額（円）";
+  $("#benchmark").hidden=!p||watch;
+  $("#qtyLabel").hidden=!["buy","partial","miss"].includes(op);
+  $("#qtyLabel").firstChild.textContent=op==="miss"?"未約定株数":"約定株数";
+  const last=entry&&state.executions.findLast(e=>e.day===today()&&e.ticker===p.ticker&&e.op==="quote");
+  if(last&&op==="buy") editor.elements.benchmark.value=last.quote;
+  if(last&&op==="miss") editor.elements.price.value=last.quote;
   editor.elements.qty.required=!$("#qtyLabel").hidden;
   editor.elements.qty.step=op==="buy"?100:1;
   editor.elements.qty.min=editor.elements.qty.step;
@@ -228,20 +235,35 @@ $("#cancel").onclick=()=>{
 editor.onsubmit=e=>{
   e.preventDefault();
   if(busy) return;
-  const {op,i}=pending;
+  const {op,i,watch,entry,p}=pending;
   if(!pending.draft) {
     const price=editor.elements.price.valueAsNumber, qty=editor.elements.qty.valueAsNumber;
     const {report,...records}=state;
     const draft={...structuredClone(records),report};
-    try { pending.changed=update(draft,op,i,price,qty); }
+    try {
+      if(watch && today()!==report.target_date) throw Error("対象日を確認してください。");
+      pending.changed=watch?[]:update(draft,op,i,price,qty);
+    }
     catch(err) { $("#problem").textContent=err.message;return; }
     pending.draft=draft;
     pending.day=today();
     const shares=op==="sell"?state.account.positions[i].shares:qty;
-    let summary=Number.isFinite(shares)?`¥${n(price)} × ${n(shares)}株`:`¥${n(price)}`;
+    let summary=(watch?"気配 ":"")+(Number.isFinite(shares)?`¥${n(price)} × ${n(shares)}株`:`¥${n(price)}`);
     if(op==="sell"||op==="partial") summary+=`\n実現損益　${n(draft.trades.at(-1).realized_pnl)}円\n残り　${op==="sell"?0:n(draft.account.positions[i].shares)}株`;
     else if(op==="buy") summary+=`\n登録額　¥${n(price*qty)}`;
-    else summary+=`\n保存後の総資産　¥${n(draft.account.equity)}`;
+    else if(!watch) summary+=`\n保存後の総資産　¥${n(draft.account.equity)}`;
+    if(p) {
+      const quote=watch?price:editor.elements.benchmark.valueAsNumber||null;
+      const delta=quote&&!watch?(price-quote)*(p.side==="SHORT"?-1:1)*(entry?1:-1):null;
+      const cost=delta==null?null:delta*shares;
+      const at=new Date().toLocaleString("ja-JP",{timeZone:"Asia/Tokyo"});
+      draft.executions.push({at,day:today(),op,type:$("#editTitle").textContent,ticker:p.ticker,name:p.name,
+        side:p.side,quote,price:watch?null:price,qty:Number.isFinite(shares)?shares:null,
+        cost,slipPct:delta==null?null:100*delta/quote,signal:report.signal_date});
+      pending.changed.push("executions");
+      if(watch) summary+="\n記録のみ・保有と残高は変わりません";
+      if(cost!=null) summary+="\n気配との差 "+n(cost)+"円（＋は不利）";
+    }
     $("#review").textContent=summary;
     setReview(true);
     document.activeElement.blur();

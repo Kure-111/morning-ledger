@@ -1,4 +1,6 @@
 const files = {
+  forward: "reports/forward_summary.json",
+  executions: "reports/execution_log.json",
   report: "reports/daily_screener_latest.json",
   history: "reports/equity_history.json",
   trades: "reports/trade_history.json",
@@ -46,7 +48,8 @@ export function github({repo, branch, token}) {
       state[key] = await request("/contents/" + path + "?ref=" + sha, "GET", undefined, true);
     }));
     if (!Array.isArray(state.account.positions) || !Array.isArray(state.history) ||
-        !Array.isArray(state.trades) || !state.report.assets) throw Error("データ形式を確認してください。");
+        !Array.isArray(state.trades) || !Array.isArray(state.executions) ||
+        !Array.isArray(state.forward.books) || !state.report.assets) throw Error("データ形式を確認してください。");
     return state;
   }
   async function save(state, changed) {

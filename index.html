@@ -10,9 +10,9 @@
 <link rel="manifest" href="./manifest.json?v=7">
 <link rel="apple-touch-icon" href="touch.png?v=7">
 <link rel="icon" href="icon-192.png?v=7">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 <title>朝の取引ノート</title>
-<script type="module" src="app.mjs?v=7"></script>
+<script type="module" src="app.mjs?v=8"></script>
 </head>
 <body>
 <header><div><img src="icon-192.png?v=7" width="34" height="34" alt=""><strong>朝の取引ノート</strong><button id="refresh" hidden><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg>更新</button></div></header>
@@ -53,6 +53,7 @@
 <div id="entryFields">
 <label id="priceLabel"><span></span><input name="price" type="number" inputmode="decimal" step="any" min="0.01" required></label>
 <label id="qtyLabel">約定株数<input name="qty" type="number" inputmode="numeric" step="1" min="1"></label>
+<label id="benchmark" hidden>比較する気配値（任意・円）<input name="benchmark" type="number" inputmode="decimal" step="any" min="0.01"></label>
 </div>
 <div id="review" hidden></div><div id="problem" role="alert"></div>
 <div class="ops"><button type="button" id="cancel">キャンセル</button><button class="primary">内容を確認</button></div>

@@ -35,7 +35,7 @@ export function showJob(job,report) {
     running?"前回の結果を表示中です。完了後に「更新」を押してください。":
     failed?"前回の結果を表示中です。GitHub Actionsの実行履歴を確認してください。":
     newer?"新しい結果があります。上の「更新」で読み込んでください。":
-    `${job.event==="schedule"?"自動":"手動"}実行 ・ ${stamp(new Date(job.updated_at))} 完了。次回の開始は前後する場合があります。`;
+    `${job.event==="workflow_dispatch"?"手動":"自動"}実行 ・ ${stamp(new Date(job.updated_at))} 完了。自動通知は平日16時以降、当日分のみです。`;
 }
 
 const notice=`<a class="credit" href="https://www.tradingview.com/" rel="noopener noreferrer" target="_blank">TradingView Lightweight Charts™<br>Copyright (с) 2025 TradingView, Inc. https://www.tradingview.com/</a>`;

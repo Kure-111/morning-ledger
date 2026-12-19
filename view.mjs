@@ -1,5 +1,5 @@
 import {today,snapshot,stale} from "./journal.mjs";
-import {clockPanel,marketPanel,stockPanel} from "./market.mjs?v=7";
+import {clockPanel,marketPanel,stockPanel} from "./market.mjs?v=9";
 
 export const esc = v => String(v ?? "—").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
 const numbers = new Intl.NumberFormat("ja-JP",{maximumFractionDigits:2});

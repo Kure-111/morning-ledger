@@ -1,8 +1,8 @@
 import {github,discover} from "./api.mjs?v=8";
 import {seal,unlock} from "./vault.mjs?v=2";
 import {stale,update,today} from "./journal.mjs";
-import {home,assets,n,etfBar,graphs,bindGraphs,otherPlans} from "./view.mjs?v=8";
-import {bindCharts,showJob,clearCharts} from "./market.mjs?v=7";
+import {home,assets,n,etfBar,graphs,bindGraphs,otherPlans} from "./view.mjs?v=9";
+import {bindCharts,showJob,clearCharts} from "./market.mjs?v=9";
 
 const $ = s=>document.querySelector(s);
 const key="morning-journal.connection";

@@ -1,5 +1,6 @@
 import {today,snapshot,stale} from "./journal.mjs";
 import {clockPanel,marketPanel,stockPanel} from "./market.mjs?v=9";
+import {quotePanel} from "./quotes.mjs?v=1";
 
 export const esc = v => String(v ?? "—").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
 const numbers = new Intl.NumberFormat("ja-JP",{maximumFractionDigits:2});
@@ -71,7 +72,7 @@ function reason(r) {
 export function otherPlans({report:r,account:a}) {
   return r.step3.map((c,i)=>c.recommended?"":plan(c,i,r,a)).join("");
 }
-export function home(state) {
+export function home(state,quotesOpen) {
   const {report:r,account:a}=state, m=r.market;
   const items=a.positions.map((p,i)=>({p,i,row:r.step1.find(x=>x.ticker===p.ticker&&x.entry_date===p.entry_date&&x.entry_price===p.entry_price)}));
   const exits=items.filter(q=>q.row?.alert_level==="EXIT");
@@ -91,6 +92,7 @@ export function home(state) {
     <div class="basis">${date(r.step2.date)} 時点 ・ 代用掛目 ${n(m.park_collat_haircut*100)}%</div></details>`;
   const step3=`${heading("plans","03","新規候補",order.length+"銘柄")}
     ${m.side==="LONG"?'<div class="guide">8:53〜8:57　前日終値より高い気配を確認</div>':""}
+    ${quotePanel(state,today(),quotesOpen)}
     ${picks.map(showPlan).join("")||`<p class="empty">${paused?"新規の売買はありません。":esc(r.todos[2].summary)}</p>`}
     ${others.length?`<details class="other"><summary>その他の上位候補　${others.length}銘柄</summary></details>`:""}`;
   return `${r.target_date<today()||r.historical?'<p class="alert">過去の結果です。発注には使用できません。</p>':""}

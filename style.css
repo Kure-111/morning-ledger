@@ -124,6 +124,12 @@ dd{font-size:18px;font-weight:700;letter-spacing:-.02em}
 .tier b{font-size:15px}
 .tier[aria-pressed=true],.tier[aria-pressed=true] strong{background:#075c54;color:white}
 .fill{margin:14px 0 0}
+.quoteRow{display:grid;grid-template-columns:1fr 8.5em;align-items:center;gap:10px;margin:0;padding:9px 0;border-top:1px solid var(--rule);color:var(--ink)}
+.quoteRow span,.quoteRow small{display:block;letter-spacing:0}
+.quoteRow small{color:var(--muted);font-weight:500}
+.quoteRow input{margin:0;font-size:20px;text-align:right}
+.quoteProblem{color:var(--red)}
+.quotes[open]{padding-bottom:15px}
 .capture{margin-top:9px}
 .capture button{color:var(--sea);background:#f2f7f6;font-size:14px}
 .comparison{border-top:3px solid var(--sea)}

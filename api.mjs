@@ -4,7 +4,8 @@ const files = {
   report: "reports/daily_screener_latest.json",
   history: "reports/equity_history.json",
   trades: "reports/trade_history.json",
-  account: "positions_elite4.json"
+  account: "positions_elite4.json",
+  quotes: "reports/quote_log.json"
 };
 const conflict = "更新が競合しました。再読込して記録を確認後、必要なら再入力してください。";
 
@@ -32,8 +33,8 @@ export function github({repo, branch, token}) {
         "Content-Type":"application/json"},
       body:JSON.stringify(body)
     });
-    if (!result.ok) throw Error([409,422].includes(result.status) ? conflict :
-      "GitHub " + result.status + " ｜ 接続先・権限・有効期限・ファイルを確認してください。");
+    if (!result.ok) throw Object.assign(Error([409,422].includes(result.status) ? conflict :
+      "GitHub " + result.status + " ｜ 接続先・権限・有効期限・ファイルを確認してください。"),{status:result.status});
     if (result.status !== 204) return result.json();
   }
   async function head() {
@@ -45,10 +46,14 @@ export function github({repo, branch, token}) {
     if (previous?.sha === sha) return previous;
     const state = {sha};
     await Promise.all(Object.entries(files).map(async ([key,path]) => {
-      state[key] = await request("/contents/" + path + "?ref=" + sha, "GET", undefined, true);
+      state[key] = await request("/contents/" + path + "?ref=" + sha, "GET", undefined, true).catch(err => {
+        if (key === "quotes" && err.status === 404) return [];  // 気配の記録は初回保存まで存在しない
+        throw err;
+      });
     }));
     if (!Array.isArray(state.account.positions) || !Array.isArray(state.history) ||
         !Array.isArray(state.trades) || !Array.isArray(state.executions) ||
+        !Array.isArray(state.quotes) ||
         !Array.isArray(state.forward.books) || !state.report.assets) throw Error("データ形式を確認してください。");
     return state;
   }

@@ -1,14 +1,15 @@
-import {github,discover} from "./api.mjs?v=8";
+import {github,discover} from "./api.mjs?v=9";
 import {seal,unlock} from "./vault.mjs?v=2";
 import {stale,update,today} from "./journal.mjs";
-import {home,assets,n,etfBar,graphs,bindGraphs,otherPlans} from "./view.mjs?v=9";
+import {home,assets,n,etfBar,graphs,bindGraphs,otherPlans} from "./view.mjs?v=10";
+import {typed,entries,clearDraft} from "./quotes.mjs?v=1";
 import {bindCharts,showJob,clearCharts} from "./market.mjs?v=9";
 
 const $ = s=>document.querySelector(s);
 const key="morning-journal.connection";
 const login=$("#login"), dialog=$("dialog"), editor=$("#editor");
 let state,api,tab="setup",pending,busy=false,connection,timer,requestTime=0;
-let rendered,renderDay,toastTimer,jobSequence=0;
+let rendered,renderDay,toastTimer,jobSequence=0,quotesOpen=false;
 const overview=()=>tab==="home"||tab==="market";
 const offsets={home:0,assets:0};
 
@@ -69,7 +70,8 @@ function render(y=0) {
   $("#daily").hidden=!overview();
   $("#portfolio").hidden=tab!=="assets";
   if(overview() && !$("#daily").childElementCount) {
-    $("#daily").innerHTML=home(state);
+    $("#daily").innerHTML=home(state,quotesOpen);
+    quotesOpen=false;
     const other=$(".other");
     if(other) other.ontoggle=()=>{
       if(!other.open || !other.isConnected) return;
@@ -146,6 +148,7 @@ $("#unlock").onsubmit=e=>{
 };
 $("#logout").onclick=()=>{
   localStorage.removeItem(key);
+  clearDraft();
   login.reset();
   location.reload();
 };
@@ -217,6 +220,39 @@ document.addEventListener("click",e=>{
   setReview(false);
   dialog.showModal();
   editor.elements.price.focus();
+});
+
+document.addEventListener("input",e=>{
+  if(e.target.dataset.quote) typed(state,e.target);
+});
+document.addEventListener("keydown",e=>{
+  if(e.key!=="Enter"||!e.target.dataset.quote) return;
+  e.preventDefault();
+  const inputs=[...document.querySelectorAll("[data-quote]")];
+  (inputs[inputs.indexOf(e.target)+1]??$("#quoteForm button")).focus();
+});
+document.addEventListener("submit",e=>{
+  if(e.target.id!=="quoteForm") return;
+  e.preventDefault();
+  if(busy) return;
+  const problem=e.target.querySelector(".quoteProblem");
+  let added;
+  try { added=entries(state,e.target); }
+  catch(err) { problem.textContent=err.message;return; }
+  problem.textContent=added.length?"":"新しく入力した気配はありません。";
+  if(!added.length) return;
+  const {report,...records}=state;
+  const draft={...structuredClone(records),report};
+  draft.quotes.push(...added);
+  const y=window.scrollY;
+  task(async()=>{
+    await api.save(draft,["quotes"]);
+    state=draft;
+    quotesOpen=true;
+    render(y);
+    const late=added.filter(q=>q.flag).length;
+    message(`気配を${added.length}件保存しました。${late?`うち${late}件は集計外です。`:""}`,true);
+  },"気配を保存中…");
 });
 
 function setReview(review) {
